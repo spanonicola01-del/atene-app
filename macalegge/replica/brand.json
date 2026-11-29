@@ -1,0 +1,6 @@
+{
+  "_about": "Cosa non deve comparire nell'app. I colori dell'originale non sono stati rilevati (nessuno screenshot): la lista colori è vuota, non 'controllata'.",
+  "avoid": ["Libra", "libratech", "trylibra"],
+  "domains": ["libratech.ai", "docs.libratech.ai", "app.libratech.ai"],
+  "colors": []
+}

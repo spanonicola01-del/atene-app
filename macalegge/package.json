@@ -1,0 +1,13 @@
+{
+  "name": "macalegge",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "tokens": "python3 scripts/build-tokens.py",
+    "dev": "npm run dev -w @macalegge/web",
+    "build": "npm run build -w @macalegge/web",
+    "test": "npm run test -w @macalegge/shared && npm run test -w @macalegge/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "seed": "npm run seed -w @macalegge/web"
+  }
+}
