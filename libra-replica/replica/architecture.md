@@ -12,7 +12,7 @@ Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnapost
 | file | Supabase Storage, bucket privato `documents`, URL firmati a scadenza breve | stessi permessi del database |
 | AI | API Claude: `claude-sonnet-5-5` (Standard), `claude-opus-5-5` (Ragionamento approfondito e Review), `claude-haiku-5-5` (Veloce, titoli chat) | API Citations nativa: le citazioni puntano a passaggi reali, non inventati |
 | embedding | Voyage `voyage-law-2` (1024 dimensioni) | addestrato su testi giuridici; usato solo per recuperare i passaggi |
-| ricerca su fonti pubbliche | strumenti `web_search` + `web_fetch` dell'API Claude con `allowed_domains` (normattiva.it, gazzettaufficiale.it, eur-lex.europa.eu, curia.europa.eu, italgiure.giustizia.it, giustizia-amministrativa.it) | nessuno scraping nostro; fonti ufficiali; per EUR-Lex anche l'endpoint SPARQL pubblico di Cellar |
+| ricerca su fonti pubbliche | strumenti `web_search` + `web_fetch` dell'API Claude con `allowed_domains` (normattiva.it, gazzettaufficiale.it, eur-lex.europa.eu, curia.europa.eu, italgiure.giustizia.it, giustizia-amministrativa.it, cortecostituzionale.it) | nessuno scraping nostro; fonti ufficiali; per EUR-Lex anche l'endpoint SPARQL pubblico di Cellar |
 | giurisprudenza | indice proprio `case_decisions`: TAR e Consiglio di Stato da OpenGA (API CKAN, CC BY 4.0); Cassazione da SentenzeWeb, decisione per decisione | vedi la sezione "Giurisprudenza" |
 | job | Inngest | passi con retry, concorrenza per team, log dei fallimenti; risposte che continuano senza browser |
 | tempo reale | Supabase Realtime (canale per messaggio / review) | lo streaming arriva anche se l'utente cambia pagina e torna |
@@ -33,7 +33,7 @@ apps/mobile    Expo: chiama le API di apps/web, mai il database con la service r
 packages/shared  schemi Zod, tipi del database generati, calcolo del rischio Review, testi
 ```
 
-## Giurisprudenza: Cassazione, TAR, Consiglio di Stato
+## Giurisprudenza: Cassazione, TAR, Consiglio di Stato, Corte costituzionale
 
 Fonti verificate il 2026-11-29:
 
@@ -42,14 +42,16 @@ Fonti verificate il 2026-11-29:
 | OpenGA (openga.giustizia-amministrativa.it) | per ogni TAR, il Consiglio di Stato e il CGARS: numero, sede, sezione, data, tipo udienza, esito, **oggetto del ricorso**. Dal 2017, aggiornamento mensile. **Niente testo integrale.** | API CKAN ufficiale (`datastore_search`), CSV e JSON | CC BY 4.0: si usa citando "Giustizia amministrativa – OpenGA" |
 | Portale giustizia-amministrativa.it | testo integrale dei provvedimenti | pagina della singola decisione | **da verificare**: termini per la lettura automatica |
 | SentenzeWeb (Corte di Cassazione) | testo integrale delle sentenze civili e penali degli ultimi 5 anni | gratuito, senza registrazione; nessuna API ufficiale | **da verificare**: termini per la lettura automatica |
+| Corte costituzionale (dati.cortecostituzionale.it) | **testo integrale** di tutte le pronunce dal 1956 (circa 18–20.000) e archivio delle massime | download ufficiale in XML, CSV, JSON | CC BY-SA 3.0: citare la fonte; i dati modificati che ridistribuiamo vanno con la stessa licenza |
 | ItalgiureWeb completo (massime, archivio storico) | massime ufficiali e archivio | in abbonamento | **fuori perimetro**: contenuto a pagamento |
 
 Come funziona:
 1. **Indice TAR/CdS:** il job `caselaw.sync` scarica ogni mese i dataset OpenGA e aggiorna `case_decisions` (il dataset 2026 delle sentenze del TAR Toscana ha 2.226 righe al 29 novembre; il totale di tutte le sedi va misurato al primo import). Oggetto ed esito vanno nella ricerca testuale e vettoriale.
 2. **In chat:** con la fonte "Giurisprudenza amministrativa" attiva, l'AI cerca prima nell'indice (es. "annullamento aggiudicazione appalto TAR Lombardia 2025"), poi legge **solo le 3–5 decisioni scelte**, una alla volta, dalla pagina ufficiale con `web_fetch`. Il testo letto si salva in `full_text` per non rileggerlo.
 3. **Cassazione:** nessun indice scaricato in blocco. L'AI cerca con `web_search` limitato a `italgiure.giustizia.it` e legge le singole sentenze trovate. Se l'utente cita un numero ("Cass. civ. n. 12345/2024"), si cerca quella sentenza.
-4. **Citazione:** pill "Cassazione civile, Sez. Lavoro, n. …/2025" o "TAR Toscana, Sez. III, n. …/2026", con il passaggio citato e il link alla pagina ufficiale. Se il testo non è stato letto, la citazione mostra solo i dati OpenGA e dice "testo integrale non letto".
-5. **Limiti di cortesia:** al massimo 5 decisioni lette per risposta, una richiesta alla volta verso ciascun sito, cache di 30 giorni. Mai download in blocco dei testi.
+4. **Corte costituzionale:** il job `caselaw.sync` importa tutto l'archivio (pronunce e massime) e poi gli aggiornamenti; testo integrale già in `full_text`, massime in `case_headnotes`. È l'unica fonte di giurisprudenza ricercabile per intero nel nostro database, senza letture verso siti esterni.
+5. **Citazione:** pill "Cassazione civile, Sez. Lavoro, n. …/2025", "TAR Toscana, Sez. III, n. …/2026" o "Corte cost., sent. n. …/2025", con il passaggio citato e il link alla pagina ufficiale. Se il testo non è stato letto, la citazione mostra solo i dati OpenGA e dice "testo integrale non letto".
+6. **Limiti di cortesia:** al massimo 5 decisioni lette per risposta, una richiesta alla volta verso ciascun sito, cache di 30 giorni. Mai download in blocco dei testi.
 
 Prima di attivarle in produzione: chiedere conferma scritta (o leggere le note legali) a Cassazione/CED e Giustizia amministrativa sull'uso automatico del testo integrale. Se non è consentito, la fonte resta in modalità "solo link": l'AI indica le decisioni pertinenti dall'indice e l'avvocato le apre lui.
 
@@ -82,7 +84,7 @@ Regole tecniche:
 
 ## Schema
 
-Tabelle: 30 (incluse `device_tokens` per le push e `case_decisions` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
+Tabelle: 31 (incluse `device_tokens` per le push, `case_decisions` e `case_headnotes` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
 
 Scelte che contano:
 - `review_runs.playbook_snapshot`: l'esito di una review resta uguale anche se il playbook cambia dopo.
@@ -161,7 +163,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 | `draft.prune` | ogni notte 03:00 UTC | tiene le ultime 20 versioni + punto di partenza + fissate |
 | `account.delete` | richiesta utente | cancella file in Storage, poi le righe (cascade), poi l'utente auth |
 | `trial.expire` | ogni ora | passa i team con prova scaduta a sola lettura |
-| `caselaw.sync` | il 3 di ogni mese, 02:00 UTC | scarica i dataset OpenGA (TAR, Consiglio di Stato, CGARS), inserisce o aggiorna `case_decisions` per chiave unica, calcola gli embedding solo delle righe nuove |
+| `caselaw.sync` | il 3 di ogni mese, 02:00 UTC | scarica i dataset OpenGA (TAR, Consiglio di Stato, CGARS) e l'open data della Corte costituzionale (pronunce e massime), inserisce o aggiorna `case_decisions` per chiave unica, calcola gli embedding solo delle righe nuove |
 | `notify.push` | dopo `chat.answer`, `review.run`, condivisione | invia la push ai dispositivi dell'utente; elimina i token che Expo dà come non validi |
 
 **Rischio del Topic, calcolato in codice e non dall'AI** (così due run sullo stesso contratto non danno badge diversi a parità di esiti):
@@ -193,7 +195,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 1. **Fetta verticale (brutta ma completa):** login → progetto di default → caricamento PDF → elaborazione → domanda in chat → risposta in streaming con citazioni al documento → apertura del passaggio evidenziato.
    Schermate S01, S02, S05, S06, S08. Tabelle teams, profiles, team_members, projects, folders, documents, document_chunks, chats, messages, citations. Route chats, messages, documents/*. Job `document.process`, `chat.answer`.
 2. **Must-have per area:**
-   a. Ricerca pubblica: S07, `research_prefs`, strumenti web limitati ai domini ufficiali, avviso "risposta non fondata". Poi giurisprudenza: `case_decisions`, job `caselaw.sync`, fonti "Cassazione" e "Giurisprudenza amministrativa" nel pannello Ricerca.
+   a. Ricerca pubblica: S07, `research_prefs`, strumenti web limitati ai domini ufficiali, avviso "risposta non fondata". Poi giurisprudenza: `case_decisions`, job `caselaw.sync`, fonti "Cassazione", "Giurisprudenza amministrativa" e "Corte costituzionale" nel pannello Ricerca.
    b. Review: S09–S12, tabelle playbook→rules e review_*, route playbooks/reviews, job `review.run`.
    c. Stesura: S13–S15, drafts e draft_versions, editor TipTap, modifica mirata, versioni, download .docx.
    d. Progetti e storico chat: S03, S04, archivia/rinomina, export Word/PDF (S16).
@@ -203,4 +205,4 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 5. **Correzioni dalla fase Entrepreneur:** da definire dopo l'analisi delle recensioni.
 6. **Pagamenti** (Stripe) prima del lancio, non prima: la prova gratuita non ne ha bisogno.
 
-Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 30 tabelle · 31 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.
+Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 31 tabelle · 31 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.

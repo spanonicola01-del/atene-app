@@ -73,3 +73,4 @@ Notifiche push (risposta pronta review completata),mobile,should,no,no,aggiunta
 Giurisprudenza amministrativa (TAR Consiglio di Stato CGARS) da OpenGA,ricerca,must,no,no,aggiunta; indice da open data CC BY 4.0; testo integrale solo se i termini lo consentono
 Sentenze di Cassazione civili e penali da SentenzeWeb,ricerca,must,no,no,aggiunta; lettura decisione per decisione; termini da verificare
 Ricerca di una decisione per numero (es. Cass. civ. n. 12345/2024),ricerca,should,no,no,aggiunta
+Pronunce e massime della Corte costituzionale (open data con testo integrale),ricerca,must,no,no,aggiunta; CC BY-SA 3.0

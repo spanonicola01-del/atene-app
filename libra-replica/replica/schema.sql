@@ -17,7 +17,7 @@ create type msg_role         as enum ('user', 'assistant');
 create type msg_mode         as enum ('standard', 'deep', 'fast');
 create type msg_status       as enum ('queued', 'streaming', 'done', 'failed', 'stopped');
 create type source_kind      as enum ('document', 'public_law', 'eu_law', 'case_law', 'web', 'review');
-create type court_kind       as enum ('cassazione_civile', 'cassazione_penale', 'tar', 'consiglio_di_stato', 'cgars');
+create type court_kind       as enum ('cassazione_civile', 'cassazione_penale', 'tar', 'consiglio_di_stato', 'cgars', 'corte_costituzionale');
 create type topic_mode       as enum ('rules', 'auto');
 create type position_kind    as enum ('starting', 'fallback', 'not_acceptable');
 create type run_status       as enum ('pending', 'running', 'done', 'failed');
@@ -237,7 +237,7 @@ create table research_prefs (                 -- persiste tra chat e progetti
   user_id     uuid primary key references profiles(id) on delete cascade,
   enabled     boolean not null default false,
   jurisdictions text[] not null default '{IT,EU}',
-  sources     text[] not null default '{normattiva,eurlex,cassazione,giustizia_amministrativa}',
+  sources     text[] not null default '{normattiva,eurlex,cassazione,giustizia_amministrativa,corte_costituzionale}',
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
@@ -245,6 +245,7 @@ create table research_prefs (                 -- persiste tra chat e progetti
 -- ---------------------------------------------------------------- giurisprudenza pubblica
 -- Indice delle decisioni, non una copia delle banche dati: per TAR e Consiglio di Stato i dati
 -- arrivano da OpenGA (CC BY 4.0, solo metadati); il testo integrale si legge alla fonte su richiesta.
+-- Corte costituzionale: open data con testo integrale e massime (CC BY-SA 3.0).
 create table case_decisions (
   id          uuid primary key default gen_random_uuid(),
   court       court_kind not null,
@@ -272,6 +273,20 @@ create index on case_decisions using gin (tsv);
 create index on case_decisions using hnsw (embedding vector_cosine_ops);
 create index on case_decisions (court, published_on desc);
 create index on case_decisions (appeal_number);
+
+create table case_headnotes (               -- massime (Corte costituzionale: open data con testo)
+  id          uuid primary key default gen_random_uuid(),
+  decision_id uuid not null references case_decisions(id) on delete cascade,
+  number      text not null,                  -- numero della massima come pubblicato
+  text        text not null,
+  tsv         tsvector generated always as (to_tsvector('italian', text)) stored,
+  embedding   vector(1024),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (decision_id, number)
+);
+create index on case_headnotes using gin (tsv);
+create index on case_headnotes using hnsw (embedding vector_cosine_ops);
 
 alter table citations add constraint citations_case_fk
   foreign key (case_decision_id) references case_decisions(id) on delete set null;
