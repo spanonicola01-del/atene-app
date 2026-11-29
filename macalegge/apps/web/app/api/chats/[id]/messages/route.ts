@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { answerWithSources, type Answer } from "@/lib/answer";
-import { AiRefusal, aiAnswer, aiEnabled } from "@/lib/ai/claude";
+import { aiEnabled, aiErrorMessage, answer, providerLabel } from "@/lib/ai";
 import { assembleAnswer, buildSources } from "@/lib/ai/answer-ai";
 import { SOURCE_GROUPS, getHeadnotes, searchDecisions, type Court, type SourceGroup } from "@/lib/caselaw/db";
 import { findNorms, type NormHit } from "@/lib/norms/fetch";
@@ -63,10 +63,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const entries = buildSources(content, passages, norms, decisions);
     if (entries.length) {
       try {
-        a = assembleAnswer(await aiAnswer(content, entries.map((e) => e.source)), entries, [`Cercato in: ${searched.join(", ")}`]);
+        const out = await answer(content, entries.map((e) => e.source));
+        a = assembleAnswer(out.parts, entries, [`Cercato in: ${searched.join(", ")}`], providerLabel());
+        if (out.note) a.steps.push(out.note);
       } catch (e) {
-        console.error("risposta con Claude non riuscita:", e);
-        a.steps.push(e instanceof AiRefusal ? "Claude ha rifiutato la richiesta: risposta in modalità di prova." : "Claude non disponibile: risposta in modalità di prova.");
+        console.error("risposta con l'AI non riuscita:", e);
+        a.steps.push(`${aiErrorMessage(e)}: risposta in modalità di prova.`);
       }
     }
   }

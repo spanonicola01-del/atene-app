@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AiRefusal, aiEnabled, aiRewrite } from "@/lib/ai/claude";
+import { aiEnabled, aiErrorMessage, rewrite } from "@/lib/ai";
 import { MAX_HTML } from "@/lib/docx";
 import { getDraft } from "@/lib/draft-store";
 
@@ -21,9 +21,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (d.lock_holder !== body.data.session || !d.lock_expires_at || d.lock_expires_at < new Date().toISOString())
     return NextResponse.json({ error: "Per usare l'AI devi avere la bozza aperta in modifica." }, { status: 423 });
   try {
-    return NextResponse.json(await aiRewrite(body.data));
+    return NextResponse.json(await rewrite(body.data));
   } catch (e) {
-    console.error("riscrittura con Claude non riuscita:", e);
-    return NextResponse.json({ error: e instanceof AiRefusal ? "Claude ha rifiutato questa richiesta." : "Il servizio AI non ha risposto. Riprova." }, { status: 502 });
+    console.error("riscrittura con l'AI non riuscita:", e);
+    return NextResponse.json({ error: `${aiErrorMessage(e)}. Riprova più tardi.` }, { status: 502 });
   }
 }

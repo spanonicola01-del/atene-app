@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { DraftEditor } from "@/components/draft-editor";
 import { currentHtml, getDraft } from "@/lib/draft-store";
-import { aiEnabled } from "@/lib/ai/claude";
+import { aiEnabled } from "@/lib/ai";
 
 export const metadata = { title: "Bozza" };
 export const dynamic = "force-dynamic";

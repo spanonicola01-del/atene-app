@@ -52,7 +52,7 @@ export function buildSources(question: string, passages: Passage[], norms: NormH
 }
 
 /** Testo di Claude + citazioni -> risposta di Macalegge con segnaposti [[n]] numerati in ordine di lettura. */
-export function assembleAnswer(parts: AiAnswerPart[], entries: SourceEntry[], steps: string[]): Answer {
+export function assembleAnswer(parts: AiAnswerPart[], entries: SourceEntry[], steps: string[], by = "Claude"): Answer {
   const byKey = new Map(entries.map((e) => [e.source.key, e]));
   const numbers = new Map<string, number>();
   const citations: ChatCitation[] = [];
@@ -72,5 +72,5 @@ export function assembleAnswer(parts: AiAnswerPart[], entries: SourceEntry[], st
   // fonti date ma non citate: restano come "anche pertinenti"
   for (const e of entries) if (!numbers.has(e.source.key)) citations.push(e.toCitation(citations.length + 1, false));
   const used = citations.filter((c) => c.used).length;
-  return { content: content.trim(), citations, steps: [...steps, `Analisi con Claude: ${used} ${used === 1 ? "fonte citata" : "fonti citate"}`], grounded: used > 0 };
+  return { content: content.trim(), citations, steps: [...steps, `Analisi con ${by}: ${used} ${used === 1 ? "fonte citata" : "fonti citate"}`], grounded: used > 0 };
 }

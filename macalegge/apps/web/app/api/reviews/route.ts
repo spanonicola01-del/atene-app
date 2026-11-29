@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createRun, executeRun, getPlaybook } from "@/lib/review-store";
-import { claudeJudge, extractiveJudge } from "@/lib/review";
-import { aiEnabled } from "@/lib/ai/claude";
+import { aiJudge, extractiveJudge } from "@/lib/review";
+import { aiEnabled } from "@/lib/ai";
 import { getDocument, getProject } from "@/lib/store";
 
 const Body = z.object({
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     if (!d || d.project_id !== projectId) return NextResponse.json({ error: "Documento non trovato in questa pratica" }, { status: 404 });
     if (d.status !== "ready") return NextResponse.json({ error: `«${d.name}» non è ancora pronto.` }, { status: 409 });
   }
-  const judge = aiEnabled() ? claudeJudge : extractiveJudge;
+  const judge = aiEnabled() ? aiJudge : extractiveJudge;
   const run = createRun(projectId, pb, [...new Set(documentIds)], judge);
   void executeRun(run.id, judge); // in produzione: evento Inngest `review.run`
   return NextResponse.json(run, { status: 201 });

@@ -73,7 +73,7 @@ export function EditorPanel({ draftId, versions, current, published, readOnly, s
         <div className="grid gap-2 rounded-md bg-surface p-3 text-sm text-text-muted">
           <p className="flex items-center gap-2 font-medium text-text"><Sparkles className="h-4 w-4" aria-hidden /> Modifiche con l'AI</p>
           <p>Seleziona una clausola e chiedi, per esempio, «rendila più favorevole al conduttore»: l'AI cambia solo quel passaggio. Ctrl+Z annulla.</p>
-          {!aiEnabled && <p>Non attiva: serve la chiave API di Anthropic nell'ambiente.</p>}
+          {!aiEnabled && <p>Non attiva: serve la chiave di Anthropic oppure, per le prove, GitHub Models (MACALEGGE_AI=github).</p>}
         </div>
         <label htmlFor="editor-ask" className="sr-only">Cosa cambiare nel passaggio selezionato</label>
         <textarea id="editor-ask" rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} disabled={!aiEnabled || readOnly || asking}

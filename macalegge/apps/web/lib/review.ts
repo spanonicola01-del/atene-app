@@ -3,7 +3,7 @@
 import { bestSentence, rankChunks, topicRisk, type PositionKind, type RuleOutcome } from "@macalegge/shared";
 import type { Citation } from "./store";
 import type { Playbook, Position, Rule, Topic, TopicResult } from "./review-types";
-import { AiRefusal, aiJudgeRule } from "./ai/claude";
+import { aiErrorMessage, aiProvider, judgeRule } from "./ai";
 
 export interface Passage {
   id: string;
@@ -16,7 +16,7 @@ export interface Passage {
 
 export interface JudgeInput { topic: Topic; position: Position; rule: Rule; passages: Passage[] }
 export interface Judgement { outcome: RuleOutcome; reasoning: string; cite: string[] /* id dei passaggi */ }
-export interface Judge { name: "extractive" | "claude"; judge(input: JudgeInput): Promise<Judgement> }
+export interface Judge { name: "extractive" | "claude" | "github"; judge(input: JudgeInput): Promise<Judgement> }
 
 /** Modalità di prova: trova i passaggi ma non giudica. Mai un esito inventato. */
 export const extractiveJudge: Judge = {
@@ -33,17 +33,16 @@ export const extractiveJudge: Judge = {
   },
 };
 
-/** Giudice con Claude. Se una regola non si riesce a giudicare, resta "non verificabile" con il motivo: la Review continua. */
-export const claudeJudge: Judge = {
-  name: "claude",
+/** Giudice con l'AI configurata. Se una regola non si riesce a giudicare, resta "non verificabile" con il motivo: la Review continua. */
+export const aiJudge: Judge = {
+  get name() { return aiProvider() ?? "claude"; },
   async judge({ topic, position, rule, passages }) {
     try {
-      return await aiJudgeRule({ topic: topic.name, positionKind: position.kind, rule: rule.text,
+      return await judgeRule({ topic: topic.name, positionKind: position.kind, rule: rule.text,
         passages: passages.map((p) => ({ id: p.id, text: p.text })) });
     } catch (e) {
       return { outcome: "not_verifiable", cite: passages.slice(0, 2).map((p) => p.id),
-        reasoning: e instanceof AiRefusal ? "Claude non ha giudicato questa regola (richiesta rifiutata): controlla i passaggi citati."
-          : "Giudizio non disponibile per un errore del servizio: controlla i passaggi citati." };
+        reasoning: `Giudizio non disponibile (${aiErrorMessage(e)}): controlla i passaggi citati.` };
     }
   },
 };
