@@ -162,7 +162,7 @@ Relazioni: Team 1-n Project; Project 1-n Folder, Document, Chat, ReviewRun, Draf
 
 ## Matrice funzioni
 
-Vedi `features.csv`. Must: 28 (di cui 3 aggiunte, non presenti nell'originale: fonti pubbliche italiane, app mobile), should: 20 (3 aggiunte per il mobile), could: 15, skip: 8. Parità di partenza: 0/100 (`parity.py`, 57 righe conteggiate).
+Vedi `features.csv`. Must: 30 (di cui 5 aggiunte, non presenti nell'originale: fonti pubbliche italiane, Cassazione, giustizia amministrativa, app mobile), should: 21 (4 aggiunte), could: 15, skip: 8. Parità di partenza: 0/100 (`parity.py`, 57 righe conteggiate).
 
 ## Fuori perimetro (non si può o non si deve copiare)
 

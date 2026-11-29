@@ -16,7 +16,8 @@ create type doc_status       as enum ('uploaded', 'processing', 'ready', 'failed
 create type msg_role         as enum ('user', 'assistant');
 create type msg_mode         as enum ('standard', 'deep', 'fast');
 create type msg_status       as enum ('queued', 'streaming', 'done', 'failed', 'stopped');
-create type source_kind      as enum ('document', 'public_law', 'eu_law', 'web', 'review');
+create type source_kind      as enum ('document', 'public_law', 'eu_law', 'case_law', 'web', 'review');
+create type court_kind       as enum ('cassazione_civile', 'cassazione_penale', 'tar', 'consiglio_di_stato', 'cgars');
 create type topic_mode       as enum ('rules', 'auto');
 create type position_kind    as enum ('starting', 'fallback', 'not_acceptable');
 create type run_status       as enum ('pending', 'running', 'done', 'failed');
@@ -215,6 +216,7 @@ create table citations (
   kind        source_kind not null,
   chunk_id    uuid references document_chunks(id) on delete set null,
   review_run_id uuid,                             -- FK aggiunta dopo review_runs
+  case_decision_id uuid,                          -- FK aggiunta dopo case_decisions
   url         text,
   title       text not null,
   passage     text not null,                      -- testo esatto su cui si basa la risposta
@@ -226,7 +228,7 @@ create table citations (
   updated_at  timestamptz not null default now(),
   unique (message_id, number, used),
   check (kind <> 'document' or chunk_id is not null),
-  check (kind not in ('public_law','eu_law','web') or url is not null)
+  check (kind not in ('public_law','eu_law','case_law','web') or url is not null)
 );
 create index on citations (message_id);
 create index on citations (chunk_id);
@@ -235,10 +237,45 @@ create table research_prefs (                 -- persiste tra chat e progetti
   user_id     uuid primary key references profiles(id) on delete cascade,
   enabled     boolean not null default false,
   jurisdictions text[] not null default '{IT,EU}',
-  sources     text[] not null default '{normattiva,eurlex}',
+  sources     text[] not null default '{normattiva,eurlex,cassazione,giustizia_amministrativa}',
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------------- giurisprudenza pubblica
+-- Indice delle decisioni, non una copia delle banche dati: per TAR e Consiglio di Stato i dati
+-- arrivano da OpenGA (CC BY 4.0, solo metadati); il testo integrale si legge alla fonte su richiesta.
+create table case_decisions (
+  id          uuid primary key default gen_random_uuid(),
+  court       court_kind not null,
+  seat        text not null,                  -- es. "TAR TOSCANA - FIRENZE", "Sezione Lavoro"
+  section     text,
+  decision_type text not null,                -- sentenza, ordinanza, decreto
+  number      text not null,                  -- numero del provvedimento come pubblicato
+  year        int not null check (year between 1900 and 2100),
+  published_on date,
+  appeal_number text,                         -- numero di ricorso (TAR/CdS) o R.G. (Cassazione)
+  subject     text,                           -- oggetto del ricorso
+  outcome     text,                           -- esito come pubblicato
+  source_url  text,                           -- pagina ufficiale della decisione
+  dataset     text not null,                  -- provenienza (es. "openga:tar-toscana-sentenze")
+  full_text   text,                           -- solo se letto alla fonte e i termini lo consentono
+  full_text_fetched_at timestamptz,
+  tsv         tsvector generated always as
+                (to_tsvector('italian', coalesce(subject,'') || ' ' || coalesce(outcome,'') || ' ' || coalesce(full_text,''))) stored,
+  embedding   vector(1024),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (court, seat, decision_type, number, year)
+);
+create index on case_decisions using gin (tsv);
+create index on case_decisions using hnsw (embedding vector_cosine_ops);
+create index on case_decisions (court, published_on desc);
+create index on case_decisions (appeal_number);
+
+alter table citations add constraint citations_case_fk
+  foreign key (case_decision_id) references case_decisions(id) on delete set null;
+create index on citations (case_decision_id);
 
 -- ---------------------------------------------------------------- playbook
 create table playbooks (

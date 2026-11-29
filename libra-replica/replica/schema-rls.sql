@@ -50,10 +50,12 @@ alter table draft_versions enable row level security;
 alter table stars enable row level security;
 alter table notifications enable row level security;
 alter table device_tokens enable row level security;
+alter table case_decisions enable row level security;   -- scrive solo il job di sincronizzazione
 
 create policy own_profile on profiles for all using (id = auth.uid()) with check (id = auth.uid());
 create policy own_prefs   on research_prefs for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy own_stars   on stars for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy case_read on case_decisions for select using (auth.uid() is not null);  -- dati pubblici
 create policy own_devices on device_tokens for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy own_notif   on notifications for select using (user_id = auth.uid());
 create policy team_read   on teams for select using (is_team_member(id));
