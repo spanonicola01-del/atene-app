@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSentence, chunkPages, normalize, rankChunks, sentences, terms } from "./text";
+import { bestSentence, chunkPages, normalize, rankChunks, sentences, stem, terms } from "./text";
 
 describe("chunkPages", () => {
   it("tiene pagina e offset esatti nel testo della pagina", () => {
@@ -68,5 +68,22 @@ describe("ricerca", () => {
     const s = bestSentence("deposito cauzionale", text);
     expect(s.text).toBe("Art. 5 - Deposito cauzionale\nA garanzia degli obblighi la parte conduttrice versa tre mensilità.");
     expect(text.slice(s.start, s.end)).toBe(s.text);
+  });
+  it("con minCoverage scarta i passaggi che hanno in comune solo parole generiche", () => {
+    const items = [
+      { id: "a", text: "L'immobile è consegnato in buono stato." },
+      { id: "b", text: "La sublocazione dell'immobile è vietata." },
+      { id: "c", text: "Il canone è pagato ogni mese." },
+    ];
+    expect(rankChunks("assicurazione dell'immobile", items).length).toBe(2);
+    expect(rankChunks("assicurazione dell'immobile", items, 5, 0.5)).toEqual([]);
+    expect(rankChunks("sublocazione dell'immobile", items, 5, 0.5).map((r) => r.item.id)).toEqual(["b"]);
+  });
+  it("riduce alla stessa radice le parole della stessa famiglia", () => {
+    expect(stem("aggiornamento")).toBe(stem("aggiornato"));
+    expect(stem("locazione")).toBe(stem("locazioni"));
+    expect(stem("recesso")).toBe("recess");
+    expect(stem("canone")).toBe(stem("canoni"));
+    expect(stem("2024")).toBe("2024");
   });
 });

@@ -76,12 +76,27 @@ export function normalize(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
-/** Parole significative, con radice grossolana (toglie le ultime vocali) per unire singolare/plurale. */
+// Suffissi italiani comuni, dal più lungo: "aggiornamento" e "aggiornato" diventano entrambi "aggiorn".
+const SUFFIXES = [
+  "amenti", "amento", "imenti", "imento", "azioni", "azione", "uzioni", "uzione", "mente",
+  "abile", "ibile", "ando", "endo", "are", "ere", "ire", "ato", "ata", "ati", "ate", "ito", "ita", "iti", "ite",
+];
+
+/** Radice leggera per l'italiano: toglie un suffisso comune (se resta una radice di almeno 4 lettere), poi le vocali finali. */
+export function stem(w: string): string {
+  if (w.length <= 5 || /^\d/.test(w)) return w;
+  for (const suf of SUFFIXES) {
+    if (w.endsWith(suf) && w.length - suf.length >= 4) return w.slice(0, -suf.length);
+  }
+  return w.replace(/[aeiou]+$/, "");
+}
+
+/** Parole significative, ridotte alla radice per unire singolare/plurale e parole della stessa famiglia. */
 export function terms(s: string): string[] {
   return normalize(s)
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length > 2 && !STOP.has(w))
-    .map((w) => (w.length > 5 ? w.replace(/[aeiou]+$/, "") : w));
+    .map(stem);
 }
 
 export interface Ranked<T> {
@@ -89,29 +104,37 @@ export interface Ranked<T> {
   score: number;
 }
 
-/** BM25 semplificato. Restituisce solo i passaggi con almeno un termine in comune. */
-export function rankChunks<T extends { text: string }>(query: string, items: T[], limit = 5): Ranked<T>[] {
+/** BM25 semplificato. Restituisce solo i passaggi con almeno un termine in comune.
+ * `minCoverage` (0-1): scarta i passaggi che contengono meno di questa quota del peso (idf) dei termini della domanda;
+ * serve per dire "questo tema non c'è" quando un passaggio ha solo parole generiche in comune. */
+export function rankChunks<T extends { text: string }>(query: string, items: T[], limit = 5, minCoverage = 0): Ranked<T>[] {
   const q = [...new Set(terms(query))];
   if (q.length === 0 || items.length === 0) return [];
   const docs = items.map((it) => terms(it.text));
   const avg = docs.reduce((n, d) => n + d.length, 0) / docs.length || 1;
   const df = new Map(q.map((t) => [t, docs.filter((d) => d.includes(t)).length]));
+  const idf = (t: string) => {
+    const n = df.get(t) ?? 0;
+    return Math.log(1 + (items.length - n + 0.5) / (n + 0.5));
+  };
+  const totalIdf = q.reduce((sum, t) => sum + idf(t), 0);
   const k1 = 1.2;
   const b = 0.75;
   return items
     .map((item, i) => {
       const d = docs[i];
       let score = 0;
+      let covered = 0;
       for (const t of q) {
         const f = d.filter((w) => w === t).length;
         if (!f) continue;
-        const n = df.get(t) ?? 0;
-        const idf = Math.log(1 + (items.length - n + 0.5) / (n + 0.5));
-        score += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.length) / avg)));
+        covered += idf(t);
+        score += idf(t) * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.length) / avg)));
       }
-      return { item, score };
+      return { item, score, coverage: totalIdf ? covered / totalIdf : 0 };
     })
-    .filter((r) => r.score > 0)
+    .filter((r) => r.score > 0 && r.coverage >= minCoverage)
+    .map(({ item, score }) => ({ item, score }))
     .sort((a, b2) => b2.score - a.score)
     .slice(0, limit);
 }

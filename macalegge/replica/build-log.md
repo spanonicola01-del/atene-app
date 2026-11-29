@@ -12,6 +12,10 @@ Una riga per schermata: ID, data, stato, cosa manca, cosa è stato più difficil
 | S04 Home | 2026-11-29 | parziale | creazione, filtri, stella, archivio | — |
 | S01 Accesso | 2026-11-29 | segnaposto | tutto: arriva con Supabase Auth | — |
 | S09, S13, S17, S18, S19 | 2026-11-29 | segnaposto | schermate che dicono cosa arriverà e in quale tappa | — |
+| S09 Review | 2026-11-29 | fatto | filtri per stato e autore nello storico (l'autore arriva con il login) | — |
+| S10 Editor playbook | 2026-11-29 | parziale | chat a fianco per costruire il playbook, "migliora regola", Auto Mode, area e tag | messaggi d'errore che dicano dove correggere ("Tema 2 · Posizione di partenza · regola 1"), non solo cosa |
+| S11 Scelta documenti | 2026-11-29 | fatto | — | — |
+| S12 Esito review | 2026-11-29 | parziale | giudizio delle regole (serve l'AI: in prova ogni regola è "non verificabile", mai un esito inventato); export Word | dire "non trovato" senza AI: la ricerca per parole agganciava parole generiche ("immobile", "carico"); ora serve coprire metà del peso del nome del tema. E "aggiornamento"/"aggiornato" erano radici diverse: aggiunto un riduttore italiano dei suffissi |
 | /design | 2026-11-29 | fatto | Dialog, Tabs, HoverCard isolati nella pagina | i pulsanti a sola icona perdevano la larghezza per un conflitto di classi di padding |
 
 ## Verifiche della fetta verticale (2026-11-29)
@@ -22,3 +26,8 @@ Una riga per schermata: ID, data, stato, cosa manca, cosa è stato più difficil
 - Non verificati ancora: percorso completo solo da tastiera, scansione di accessibilità automatica (axe), screen reader. Sono nella fase Test.
 
 Screenshot in `replica/clone-screens/`. Nessuno screenshot dell'originale: il confronto visivo della fase Diff non sarà possibile senza riferimenti.
+
+## Verifiche della Review (2026-11-29)
+
+- Test unitari: 24 in `packages/shared`, 18 in `apps/web` (validazione del playbook, motore con un giudice di prova dagli esiti noti, rischio, citazioni con offset esatti, tema assente, snapshot del playbook, conflitto di salvataggio).
+- Percorso nel browser (server di produzione): avvio bloccato senza documenti, review avviata e completata senza ricaricare, 4 temi con "Non trovato" solo per quello assente dal contratto, citazione che apre il passaggio giusto, errori del modulo con la loro posizione, salvataggio, conflitto tra due schede senza sovrascrittura, "Indietro" alla Review della pratica, finestra e esito leggibili a 390 px, Esc chiude la finestra. Nessun errore in console oltre al 409 provocato apposta.

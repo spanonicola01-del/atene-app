@@ -26,9 +26,12 @@ export interface Message {
   idempotency_key: string | null; created_at: string;
 }
 
-interface Db {
+export interface Db {
   projects: Project[]; documents: DocumentRow[]; pages: PageRow[]; chunks: ChunkRow[];
   chats: Chat[]; messages: Message[];
+  // Review (vedi review-store.ts); facoltativi per i file creati prima della tappa 2b
+  playbooks?: import("./review-types").Playbook[];
+  reviewRuns?: import("./review-types").ReviewRun[];
 }
 
 const ROOT = process.env.MACALEGGE_DATA_DIR ?? path.join(process.cwd(), ".data");
@@ -41,11 +44,11 @@ function empty(): Db {
   const t = now();
   return {
     projects: [{ id: "demo", name: "Pratica di prova", practice_area: "Locazioni", created_at: t, updated_at: t }],
-    documents: [], pages: [], chunks: [], chats: [], messages: [],
+    documents: [], pages: [], chunks: [], chats: [], messages: [], playbooks: [], reviewRuns: [],
   };
 }
 
-function read(): Db {
+export function read(): Db {
   if (!fs.existsSync(DB_FILE)) return empty();
   return JSON.parse(fs.readFileSync(DB_FILE, "utf8")) as Db;
 }
@@ -57,7 +60,7 @@ function write(db: Db) {
   fs.renameSync(tmp, DB_FILE); // scrittura atomica
 }
 
-function mutate<T>(fn: (db: Db) => T): T {
+export function mutate<T>(fn: (db: Db) => T): T {
   const db = read();
   const out = fn(db);
   write(db);
