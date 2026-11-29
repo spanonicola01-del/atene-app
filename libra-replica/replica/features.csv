@@ -1,0 +1,67 @@
+feature,area,priority,original,clone,notes
+Registrazione e accesso con email,account,must,yes,no,
+Accesso con Google o Microsoft,account,should,yes,no,
+Progetti: crea rinomina archivia,progetti,must,yes,no,
+Cambio progetto dal pannello laterale,progetti,must,yes,no,
+Home con elenco progetti filtri e stella,progetti,should,yes,no,
+Caricamento documenti nel progetto,file,must,yes,no,PDF DOCX XLSX
+Elaborazione asincrona con stato in elaborazione/pronto/errore,file,must,yes,no,
+Cartelle e cartelle di sistema (Review Bozze Chat uploads),file,should,yes,no,
+Visualizzatore documento con passaggio evidenziato,file,must,yes,no,
+Copia anonimizzata di un documento,file,could,yes,no,
+Chat con allegati,chat,must,yes,no,
+Menzione @ di documenti progetti e playbook,chat,should,yes,no,
+Risposte in streaming che continuano in background con notifica,chat,should,yes,no,
+Modalità Standard / Ragionamento approfondito / Veloce,chat,could,yes,no,
+Migliora prompt,chat,could,yes,no,
+Storico chat con ricerca rinomina duplica elimina,chat,must,yes,no,
+Chat temporanea senza salvataggio,chat,could,yes,no,
+Suggerimenti dei passi successivi,chat,could,yes,no,
+Modalità Ricerca con scelta di giurisdizioni e fonti,ricerca,must,yes,no,solo fonti pubbliche
+Fonti pubbliche italiane (Normattiva Gazzetta Ufficiale),ricerca,must,no,no,al posto di One LEGALE; accesso da verificare
+EUR-Lex (giurisprudenza e normativa UE),ricerca,must,yes,no,
+Ricerca web con avviso fonte non verificata,ricerca,should,yes,no,
+Citazioni numerate con hover sul passaggio,citazioni,must,yes,no,
+Elenco citazioni (usate e anche rilevanti),citazioni,must,yes,no,
+Avviso quando la risposta non è fondata su fonti,citazioni,must,yes,no,
+Versioni archiviate con date di vigenza,citazioni,should,yes,no,
+Traccia dei passi di ricerca sopra la risposta,citazioni,should,yes,no,
+Copia con note a piè di pagina o testo semplice,citazioni,should,yes,no,
+Export di risposta o chat in Word e PDF,chat,must,yes,no,
+Playbook: Topic Posizioni Regole,review,must,yes,no,
+Posizione di partenza fallback e non accettabile,review,must,yes,no,
+Ideal language sulle posizioni accettabili,review,should,yes,no,
+Migliora regola con AI,review,could,yes,no,
+Crea o modifica playbook parlando con la chat,review,could,yes,no,
+Auto Mode: topic con domanda e fonti al posto delle regole,review,could,yes,no,
+Esecuzione Review su uno o più file,review,must,yes,no,
+Esito per Topic con badge di rischio e motivazione,review,must,yes,no,
+Esito per regola (soddisfatta / rilevata / non verificabile),review,must,yes,no,
+Citazioni nell'esito che aprono il documento al passaggio,review,must,yes,no,
+Storico esecuzioni con filtri stato autore,review,should,yes,no,
+Export dell'esito Review in Word,review,should,yes,no,
+Review avviata dalla chat,review,should,yes,no,
+Pagina Drafting con modelli e bozze,stesura,must,yes,no,
+Editor documento .docx con formattazione base,stesura,must,yes,no,v1 ridotta
+Chat dell'editor con modifica mirata sul testo selezionato,stesura,must,yes,no,
+Modalità Suggerimento con modifiche da accettare o rifiutare,stesura,should,yes,no,
+Salvataggio automatico e cronologia versioni con ripristino,stesura,must,yes,no,
+Pubblica versione,stesura,could,yes,no,
+Numerazione legale (preset per giurisdizione),stesura,should,yes,no,
+Modelli di stesura e temi dello studio,stesura,could,yes,no,
+Commenti e collaborazione sulla bozza,stesura,could,yes,no,
+Download .docx e stampa,stesura,must,yes,no,
+Condivisione di progetti chat e bozze con livelli di accesso,team,should,yes,no,
+Ruoli e gruppi dello studio,team,could,yes,no,
+Ricerca globale Cmd+K,app,should,yes,no,
+Impostazioni: stile di scrittura e preferenze,account,could,yes,no,
+Discovery (stesse domande su molti documenti),altro,could,yes,no,fuori perimetro v1
+Assistants e Workflows,altro,could,yes,no,fuori perimetro v1
+Banche dati Wolters Kluwer (One LEGALE One FISCALE One LAVORO),ricerca,must,yes,skip,contenuto su licenza
+Integrazioni di contenuto estere (DE CH NL BE PL CZ SK HU RO),ricerca,could,yes,skip,accordi con editori
+Integrazione Kleos,integrazioni,could,yes,skip,partner Wolters Kluwer
+Add-in Word,integrazioni,should,yes,skip,fuori perimetro v1; richiede pubblicazione su Microsoft AppSource
+Add-in Outlook,integrazioni,could,yes,skip,fuori perimetro v1
+Databases e SharePoint,integrazioni,could,yes,skip,fuori perimetro v1
+Modelli e playbook pronti di Libra,review,could,yes,skip,contenuto loro: i nostri si scrivono da zero
+Single sign-on aziendale,account,could,yes,skip,fuori perimetro v1
