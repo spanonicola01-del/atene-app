@@ -65,3 +65,8 @@ Add-in Outlook,integrazioni,could,yes,skip,fuori perimetro v1
 Databases e SharePoint,integrazioni,could,yes,skip,fuori perimetro v1
 Modelli e playbook pronti di Libra,review,could,yes,skip,contenuto loro: i nostri si scrivono da zero
 Single sign-on aziendale,account,could,yes,skip,fuori perimetro v1
+App mobile Android e iOS: accesso e progetti,mobile,must,no,no,aggiunta: l'originale non ha un'app mobile nelle fonti lette
+App mobile: chat con ricerca e citazioni,mobile,must,no,no,aggiunta
+App mobile: carica documento e scansione con fotocamera,mobile,should,no,no,aggiunta
+App mobile: avvio e lettura delle review,mobile,should,no,no,aggiunta
+Notifiche push (risposta pronta review completata),mobile,should,no,no,aggiunta

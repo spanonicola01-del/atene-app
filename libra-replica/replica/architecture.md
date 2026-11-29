@@ -20,13 +20,46 @@ Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnapost
 | pagamenti | Stripe Checkout + Customer Portal + Billing (modalità test fino al deploy) | niente moduli carta nostri |
 | email | Resend dal dominio dell'utente | conferme, inviti, "review completata" |
 | hosting | Vercel, regione `fra1` | anteprime per ogni PR; vicino al database |
-| errori | Sentry | |
+| mobile | Expo (React Native) + TypeScript + Expo Router, build con EAS | una sola app per Android e iOS; stesso linguaggio e stessi tipi del web |
+| notifiche push | Expo Push (FCM su Android, APNs su iOS) | "risposta pronta", "review completata", "documento condiviso" |
+| errori | Sentry (web e mobile) | |
 
-Niente microservizi: un'app Next.js, un database, una coda di job.
+Niente microservizi: un monorepo con due app (web e mobile) che parlano con le stesse API, un database, una coda di job.
+
+```
+apps/web       Next.js: pagine + tutte le API + job Inngest
+apps/mobile    Expo: chiama le API di apps/web, mai il database con la service role
+packages/shared  schemi Zod, tipi del database generati, calcolo del rischio Review, testi
+```
+
+## App mobile
+
+Il telefono serve per lavorare fuori dallo studio: chiedere, leggere, controllare. L'editor dei documenti resta sul web (su uno schermo piccolo non regge un contratto).
+
+| schermata mobile | dal web | cosa fa sul telefono |
+| --- | --- | --- |
+| M01 Accesso | S01 | email + magic link, Google, Apple (obbligatorio su iOS se c'è un login social) |
+| M02 Progetti | S03/S04 | elenco pratiche, cerca, stella, cambia progetto attivo |
+| M03 Chat | S02 | domanda con allegati, Ricerca on/off e fonti, risposta in streaming, citazioni |
+| M04 Fonte citata | S06/S08 | elenco citazioni; apre il passaggio evidenziato (PDF) o la fonte pubblica |
+| M05 Carica documento | S05 | da file, da foto o **scansione con la fotocamera** (più pagine → un PDF) |
+| M06 Review | S09/S12 | avvia una review con un playbook esistente; legge l'esito per Topic con badge e citazioni |
+| M07 Notifiche | — | elenco + apertura diretta della chat o della review |
+| M08 Impostazioni | S18 | profilo, preferenze di ricerca, uscita, eliminazione account |
+
+Fuori dal mobile in v1: editor documenti e playbook (solo lettura), export, condivisione, ricerca globale.
+
+Regole tecniche:
+- **Login:** Supabase Auth nel client mobile, sessione in `expo-secure-store`; ogni chiamata alle API manda `Authorization: Bearer <jwt>`. Le route API accettano cookie (web) o bearer (mobile) e creano lo stesso client Supabase con RLS.
+- **Streaming:** come sul web, Supabase Realtime sul canale del messaggio; se l'app va in background la risposta continua nel job e arriva una push.
+- **Caricamento:** URL firmato dalla stessa route del web; upload ripreso se cade la rete; limite 50 MB.
+- **Offline:** non in v1. Messaggio chiaro "Sei offline" e invio bloccato.
+- **Pagamenti:** nessun acquisto dentro l'app. L'abbonamento si gestisce dal web; l'app mostra solo lo stato. Va riletta la guideline Apple 3.1.3 ("multiplatform services") prima della pubblicazione.
+- **Store:** l'utente crea gli account Apple Developer e Google Play; privacy labels e data safety elencano Anthropic, Voyage, Supabase, Sentry.
 
 ## Schema
 
-Tabelle: 28. Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
+Tabelle: 29 (inclusa `device_tokens` per le push). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
 
 Scelte che contano:
 - `review_runs.playbook_snapshot`: l'esito di una review resta uguale anche se il playbook cambia dopo.
@@ -88,6 +121,8 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 | POST /api/chats/:id/shares | condivide la chat (propone accesso al progetto se manca) | proprietario | user, livello, grant_project | share |
 | GET /api/search | ricerca globale Cmd+K | utente | q, tipo, progetto | risultati (solo ciò che RLS mostra) |
 | DELETE /api/account | elimina l'account e i suoi dati | utente | conferma | 202 (job) |
+| POST /api/devices | registra il token push del telefono | utente | expo_push_token, piattaforma | ok |
+| DELETE /api/devices/:token | rimuove il token (uscita) | utente | — | ok |
 
 **Webhook in:** Stripe (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`) con verifica firma e `stripe_events` per l'idempotenza; Inngest.
 **Webhook out:** nessuno in v1.
@@ -103,6 +138,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 | `draft.prune` | ogni notte 03:00 UTC | tiene le ultime 20 versioni + punto di partenza + fissate |
 | `account.delete` | richiesta utente | cancella file in Storage, poi le righe (cascade), poi l'utente auth |
 | `trial.expire` | ogni ora | passa i team con prova scaduta a sola lettura |
+| `notify.push` | dopo `chat.answer`, `review.run`, condivisione | invia la push ai dispositivi dell'utente; elimina i token che Expo dà come non validi |
 
 **Rischio del Topic, calcolato in codice e non dall'AI** (così due run sullo stesso contratto non danno badge diversi a parità di esiti):
 - una regola della posizione non accettabile è `detected` → **alto**
@@ -137,9 +173,10 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
    b. Review: S09–S12, tabelle playbook→rules e review_*, route playbooks/reviews, job `review.run`.
    c. Stesura: S13–S15, drafts e draft_versions, editor TipTap, modifica mirata, versioni, download .docx.
    d. Progetti e storico chat: S03, S04, archivia/rinomina, export Word/PDF (S16).
+   e. **App mobile v1:** M01–M05 (accesso, progetti, chat con citazioni, carica e scansiona), poi M06–M08. Si appoggia alle stesse API: si parte quando la fetta verticale del web funziona. Build interne con EAS (TestFlight e Play internal testing).
 3. **Should-have:** condivisione (S20) e project_members, ricerca globale (S19), modalità suggerimento nell'editor, numerazione legale, versioni archiviate, Review dalla chat, export dell'esito, Google/Microsoft login, notifiche.
 4. **Could-have:** Auto Mode, playbook costruito dalla chat, migliora regola, temi e modelli di stesura, modalità di ragionamento, chat temporanea, prossimi passi.
 5. **Correzioni dalla fase Entrepreneur:** da definire dopo l'analisi delle recensioni.
 6. **Pagamenti** (Stripe) prima del lancio, non prima: la prova gratuita non ne ha bisogno.
 
-Riepilogo: Next.js + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 28 tabelle · 29 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.
+Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 29 tabelle · 31 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.

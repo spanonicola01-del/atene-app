@@ -420,6 +420,16 @@ create table notifications (
 );
 create index on notifications (user_id, read_at, created_at desc);
 
+create table device_tokens (                -- token push dell'app mobile
+  token       text primary key,               -- ExponentPushToken[...]
+  user_id     uuid not null references profiles(id) on delete cascade,
+  platform    text not null check (platform in ('ios','android')),
+  last_seen_at timestamptz not null default now(),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index on device_tokens (user_id);
+
 -- triggers updated_at
 do $$ declare t text; begin
   for t in select table_name from information_schema.columns
