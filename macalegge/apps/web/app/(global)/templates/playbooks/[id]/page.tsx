@@ -13,5 +13,5 @@ export default async function EditPlaybook({ params, searchParams }: {
   if (!pb) notFound();
   const { id, created_at, updated_at, ...input } = pb;
   void created_at;
-  return <PlaybookEditor key={updated_at} id={id} initial={input} updatedAt={updated_at} backHref={safeBack((await searchParams).back)} />;
+  return <PlaybookEditor key={id} id={id} initial={input} updatedAt={updated_at} backHref={safeBack((await searchParams).back)} />;
 }

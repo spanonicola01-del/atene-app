@@ -39,7 +39,9 @@ export function Uploader({ projectId, pending }: { projectId: string; pending: b
 
   return (
     <div className="grid gap-2">
+      {/* si usa dal pulsante qui sotto: etichettato per gli screen reader, fuori dall'ordine di tabulazione */}
       <input ref={input} id="upload" type="file" accept="application/pdf,text/plain,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple className="sr-only"
+        aria-label="Documenti da caricare" tabIndex={-1}
         onChange={(e) => upload(e.target.files)} />
       <Button onClick={() => input.current?.click()} loading={busy} className="justify-self-start">
         <Upload className="h-4 w-4" aria-hidden /> Carica documenti

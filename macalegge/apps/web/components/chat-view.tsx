@@ -79,7 +79,10 @@ export function ChatView({ projectId, chatId, initial, readyDocs, sources: avail
             {messages.map((m) => m.role === "user"
               ? <div key={m.id} className="max-w-[85%] justify-self-end whitespace-pre-wrap rounded-lg bg-surface-2 px-4 py-3">{m.content}</div>
               : <AssistantMessage key={m.id} m={m} projectId={projectId}
-                  onSources={(active) => setPanel({ msg: m.id, active })} />)}
+                  onSources={(active) => setPanel({ msg: m.id, active })}
+                  // il focus su una citazione evidenzia la sua scheda solo se il pannello è già aperto:
+                  // aprirlo al focus spostava la citazione sotto il mouse e il clic andava perso
+                  onFocusCite={(n) => setPanel((p) => (p && p.msg === m.id ? { ...p, active: n } : p))} />)}
             <div ref={endRef} />
           </div>
         </div>
@@ -118,7 +121,9 @@ export function ChatView({ projectId, chatId, initial, readyDocs, sources: avail
   );
 }
 
-function AssistantMessage({ m, projectId, onSources }: { m: Message; projectId: string; onSources: (active?: number) => void }) {
+function AssistantMessage({ m, projectId, onSources, onFocusCite }: {
+  m: Message; projectId: string; onSources: (active?: number) => void; onFocusCite: (n: number) => void;
+}) {
   const [steps, setSteps] = useState(false);
   const used = m.citations.filter((c) => c.used);
   const byNumber = new Map(m.citations.map((c) => [c.number, c]));
@@ -134,7 +139,7 @@ function AssistantMessage({ m, projectId, onSources }: { m: Message; projectId: 
         {parts.map((p, i) => {
           if (p.type === "text") return <span key={i}>{p.text}</span>;
           const c = byNumber.get(p.n);
-          return c ? <CitationPill key={i} c={c} projectId={projectId} onSelect={(n) => onSources(n)} /> : null;
+          return c ? <CitationPill key={i} c={c} projectId={projectId} onSelect={onFocusCite} /> : null;
         })}
       </div>
       {!m.grounded && (

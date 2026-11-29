@@ -53,7 +53,7 @@ export function NewDraft({ projectId, wordDocs }: { projectId: string; wordDocs:
               <Option icon={<Upload className="h-5 w-5" />} title="Carica un file Word" text="Apri un .docx dal computer come nuova bozza." onClick={() => input.current?.click()} />
               <Option icon={<FolderOpen className="h-5 w-5" />} title="Dai file della pratica" text={wordDocs.length ? `${wordDocs.length} file Word disponibili.` : "Nessun file Word nella pratica."} onClick={() => setPickFile(true)} />
               <input ref={input} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only"
-                onChange={(e) => upload(e.target.files?.[0])} aria-label="File Word da aprire" />
+                onChange={(e) => upload(e.target.files?.[0])} aria-label="File Word da aprire" tabIndex={-1} />
             </>
           ) : (
             <ul className="grid gap-1" aria-label="File Word della pratica">

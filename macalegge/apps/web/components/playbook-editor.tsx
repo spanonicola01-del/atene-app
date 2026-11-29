@@ -76,8 +76,8 @@ export function PlaybookEditor({ initial, id, updatedAt, backHref }: {
     setDirty(false);
     setSaved(true);
     setVersion(out.updated_at);
+    // la versione nuova arriva già nella risposta: niente ricaricamento, che ricreerebbe l'editor e cancellerebbe la conferma
     if (!id) router.replace(`/templates/playbooks/${out.id}?back=${encodeURIComponent(backHref)}`);
-    else router.refresh();
   }
 
   return (
