@@ -4,7 +4,7 @@ Accesso con Google o Microsoft,account,should,yes,no,
 Progetti: crea rinomina archivia,progetti,must,yes,no,
 Cambio progetto dal pannello laterale,progetti,must,yes,no,
 Home con elenco progetti filtri e stella,progetti,should,yes,partial,solo elenco; niente filtri né stella
-Caricamento documenti nel progetto,file,must,yes,partial,PDF e TXT; DOCX e XLSX no
+Caricamento documenti nel progetto,file,must,yes,partial,"PDF, Word e testo; Excel no"
 Elaborazione asincrona con stato in elaborazione/pronto/errore,file,must,yes,partial,"stati e aggiornamento automatico sì; gira nel processo web, non ancora in un job"
 Cartelle e cartelle di sistema (Review Bozze Chat uploads),file,should,yes,no,
 Visualizzatore documento con passaggio evidenziato,file,must,yes,partial,vista testo per pagina con evidenziazione esatta; non ancora l'impaginazione del PDF
@@ -41,16 +41,16 @@ Citazioni nell'esito che aprono il documento al passaggio,review,must,yes,yes,
 Storico esecuzioni con filtri stato autore,review,should,yes,partial,elenco con stato e data; niente filtri né autore (manca il login)
 Export dell'esito Review in Word,review,should,yes,no,
 Review avviata dalla chat,review,should,yes,no,
-Pagina Drafting con modelli e bozze,stesura,must,yes,no,
-Editor documento .docx con formattazione base,stesura,must,yes,no,v1 ridotta
-Chat dell'editor con modifica mirata sul testo selezionato,stesura,must,yes,no,
+Pagina Drafting con modelli e bozze,stesura,must,yes,partial,bozze con stato di pubblicazione; modelli dello studio no
+Editor documento .docx con formattazione base,stesura,must,yes,yes,"grassetto, corsivo, sottolineato, barrato, titoli, elenchi, citazioni; import ed export .docx"
+Chat dell'editor con modifica mirata sul testo selezionato,stesura,must,yes,no,interfaccia predisposta (selezione con conteggio parole); serve l'AI
 Modalità Suggerimento con modifiche da accettare o rifiutare,stesura,should,yes,no,
-Salvataggio automatico e cronologia versioni con ripristino,stesura,must,yes,no,
-Pubblica versione,stesura,could,yes,no,
+Salvataggio automatico e cronologia versioni con ripristino,stesura,must,yes,yes,"30 secondi, Ctrl+S, ultime 20 + partenza + pubblicata + fissate, ripristino senza perdite"
+Pubblica versione,stesura,could,yes,yes,la chat cita la versione pubblicata
 Numerazione legale (preset per giurisdizione),stesura,should,yes,no,
 Modelli di stesura e temi dello studio,stesura,could,yes,no,
 Commenti e collaborazione sulla bozza,stesura,could,yes,no,
-Download .docx e stampa,stesura,must,yes,no,
+Download .docx e stampa,stesura,must,yes,partial,download .docx di ogni versione; stampa no
 Condivisione di progetti chat e bozze con livelli di accesso,team,should,yes,no,
 Ruoli e gruppi dello studio,team,could,yes,no,
 Ricerca globale Cmd+K,app,should,yes,no,

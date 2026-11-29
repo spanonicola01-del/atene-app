@@ -74,6 +74,7 @@ Stati comuni a tutti i controlli: default, hover (solo web), active/pressed, foc
 
 ### Tabs
 - Radix Tabs; lista con sottolineatura 2 px `accent` sulla scheda attiva, `text-muted` sulle altre. Frecce sinistra/destra tra le schede.
+- Il contenuto di una scheda con una classe di display (`grid`, `flex`) deve avere anche `data-[state=inactive]:hidden`: altrimenti la classe vince sull'attributo `hidden` e la scheda nascosta occupa spazio.
 - **Usato in:** S09, S13, S14 (pannello destro), S17, S18.
 
 ### Dialog / Sidesheet

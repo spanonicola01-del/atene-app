@@ -32,6 +32,7 @@ export interface Db {
   // Review (vedi review-store.ts); facoltativi per i file creati prima della tappa 2b
   playbooks?: import("./review-types").Playbook[];
   reviewRuns?: import("./review-types").ReviewRun[];
+  drafts?: import("./draft-store").Draft[];
 }
 
 const ROOT = process.env.MACALEGGE_DATA_DIR ?? path.join(process.cwd(), ".data");
@@ -44,7 +45,7 @@ function empty(): Db {
   const t = now();
   return {
     projects: [{ id: "demo", name: "Pratica di prova", practice_area: "Locazioni", created_at: t, updated_at: t }],
-    documents: [], pages: [], chunks: [], chats: [], messages: [], playbooks: [], reviewRuns: [],
+    documents: [], pages: [], chunks: [], chats: [], messages: [], playbooks: [], reviewRuns: [], drafts: [],
   };
 }
 

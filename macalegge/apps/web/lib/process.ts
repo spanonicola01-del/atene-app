@@ -3,9 +3,11 @@
 import { chunkPages, type PageText } from "@macalegge/shared";
 import { getDocument, readDocumentBytes, saveExtraction, setDocumentStatus } from "./store";
 
+export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export const ACCEPTED = {
   "application/pdf": "PDF",
   "text/plain": "TXT",
+  [DOCX]: "Word",
 } as const;
 export const MAX_BYTES = 50 * 1024 * 1024;
 export const MAX_PAGES = 200;
@@ -14,6 +16,11 @@ export async function extractPages(bytes: Buffer, mime: string): Promise<PageTex
   if (mime === "text/plain") {
     // Testo semplice: le pagine sono separate dal carattere di avanzamento pagina, se c'è.
     return bytes.toString("utf8").split("\f").map((text, i) => ({ page: i + 1, text }));
+  }
+  if (mime === DOCX) {
+    // Word non ha pagine fisse: tutto il testo come una pagina, paragrafi separati da righe vuote
+    const { importDocx, htmlToText } = await import("./docx");
+    return [{ page: 1, text: htmlToText(await importDocx(bytes)) }];
   }
   if (mime === "application/pdf") {
     const { getDocumentProxy, extractText } = await import("unpdf");

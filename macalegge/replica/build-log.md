@@ -16,6 +16,9 @@ Una riga per schermata: ID, data, stato, cosa manca, cosa è stato più difficil
 | S10 Editor playbook | 2026-11-29 | parziale | chat a fianco per costruire il playbook, "migliora regola", Auto Mode, area e tag | messaggi d'errore che dicano dove correggere ("Tema 2 · Posizione di partenza · regola 1"), non solo cosa |
 | S11 Scelta documenti | 2026-11-29 | fatto | — | — |
 | S12 Esito review | 2026-11-29 | parziale | giudizio delle regole (serve l'AI: in prova ogni regola è "non verificabile", mai un esito inventato); export Word | dire "non trovato" senza AI: la ricerca per parole agganciava parole generiche ("immobile", "carico"); ora serve coprire metà del peso del nome del tema. E "aggiornamento"/"aggiornato" erano radici diverse: aggiunto un riduttore italiano dei suffissi |
+| S13 Stesura | 2026-11-29 | parziale | modelli e temi dello studio | — |
+| S14 Editor | 2026-11-29 | parziale | modifica mirata con l'AI (serve la chiave), modalità suggerimento, commenti, numerazione legale, tabelle, stampa | il salvataggio automatico registrato al primo render non vedeva mai il blocco acquisito: ora passa da un riferimento aggiornato. Su telefono il pannello partiva aperto e copriva la pagina |
+| S15 Cronologia | 2026-11-29 | fatto | — | la scheda Chat nascosta occupava metà pannello (la classe `grid` vince su `hidden`): le versioni vecchie sembravano sparite |
 | /design | 2026-11-29 | fatto | Dialog, Tabs, HoverCard isolati nella pagina | i pulsanti a sola icona perdevano la larghezza per un conflitto di classi di padding |
 
 ## Verifiche della fetta verticale (2026-11-29)
@@ -31,3 +34,8 @@ Screenshot in `replica/clone-screens/`. Nessuno screenshot dell'originale: il co
 
 - Test unitari: 24 in `packages/shared`, 18 in `apps/web` (validazione del playbook, motore con un giudice di prova dagli esiti noti, rischio, citazioni con offset esatti, tema assente, snapshot del playbook, conflitto di salvataggio).
 - Percorso nel browser (server di produzione): avvio bloccato senza documenti, review avviata e completata senza ricaricare, 4 temi con "Non trovato" solo per quello assente dal contratto, citazione che apre il passaggio giusto, errori del modulo con la loro posizione, salvataggio, conflitto tra due schede senza sovrascrittura, "Indietro" alla Review della pratica, finestra e esito leggibili a 390 px, Esc chiude la finestra. Nessun errore in console oltre al 409 provocato apposta.
+
+## Verifiche della Stesura (2026-11-29)
+
+- Test unitari: 24 in `packages/shared`, 31 in `apps/web` (HTML ripulito da script e attributi, andata e ritorno Word, file Word citabile, versioni, blocco tra due sessioni, conflitto, salvataggio automatico senza modifiche, ripristino senza perdite, conservazione delle versioni, pubblicazione letta dalla chat, nome automatico).
+- Percorso nel browser: bozza vuota, titolo e grassetto dalla barra, Ctrl+S, nome automatico, salvataggio automatico dopo 30 s (orologio simulato), pubblica, seconda scheda in sola lettura, ripristino avanti e indietro, cronologia completa, download .docx, la chat cita la bozza pubblicata, apertura di un file Word con titolo, grassetto ed elenco, editor su telefono. Rilanciate anche le prove di chat e Review: nessuna regressione.
