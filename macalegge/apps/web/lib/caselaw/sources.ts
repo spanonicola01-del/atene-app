@@ -1,7 +1,7 @@
 // Lettori delle fonti ufficiali. Ogni fonte ha un "parser" puro (testato senza rete) e un "import" che scarica.
 // Solo dati pubblicati apertamente; richieste in sequenza con pausa; nessuna API privata.
 import { unzipSync } from "fflate";
-import type { Decision } from "./db";
+import type { Decision, Headnote } from "./types";
 
 const UA = "Macalegge/0.1 (uso interno di uno studio legale)";
 const PAUSE_MS = 400;
@@ -13,14 +13,18 @@ async function get(url: string, timeoutMs = 60_000): Promise<Response> {
   return r;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", laquo: "«", raquo: "»", deg: "°", sect: "§", euro: "€", ndash: "–", mdash: "—",
+  agrave: "à", egrave: "è", eacute: "é", igrave: "ì", ograve: "ò", ugrave: "ù", Agrave: "À", Egrave: "È", Eacute: "É", Igrave: "Ì", Ograve: "Ò", Ugrave: "Ù",
+  rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“",
+};
 export function decodeEntities(s: string): string {
   return s.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
     if (e[0] === "#") {
       const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return code === 13 ? "\n" : String.fromCodePoint(code);
     }
-    return ENTITIES[e.toLowerCase()] ?? m;
+    return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? m;
   });
 }
 
@@ -71,7 +75,26 @@ export function mapCorte(r: CorteRecord): Decision {
   };
 }
 
-/** Archivio ufficiale "dal 2001 ad oggi": uno zip che contiene uno zip JSON per anno. */
+export interface MassimeRecord {
+  numero_pronuncia: number | string; anno_pronuncia: number | string;
+  massime?: { numero?: number | string; titolo?: string; testo?: string }[];
+}
+
+/** Massime per pronuncia: "corte_costituzionale:2025:1" -> [{ number, title, text }]. */
+export function mapMassime(records: MassimeRecord[]): Map<string, Headnote[]> {
+  const out = new Map<string, Headnote[]>();
+  for (const r of records) {
+    const notes = (r.massime ?? []).filter((m) => m.testo?.trim()).map((m) => ({
+      number: String(m.numero ?? ""), title: decodeEntities(m.titolo ?? "").replace(/\s+/g, " ").trim(),
+      text: decodeEntities(m.testo ?? "").replace(/\s+/g, " ").trim(),
+    }));
+    if (notes.length) out.set(`corte_costituzionale:${Number(r.anno_pronuncia)}:${String(r.numero_pronuncia)}`, notes);
+  }
+  return out;
+}
+
+/** Archivio ufficiale "dal 2001 ad oggi": uno zip che contiene uno zip JSON per anno; le massime sono in un archivio a parte
+ * (si chiama "2001_2015" ma contiene anche gli anni successivi, verificato il 2026-11-29). */
 export async function importCorte(years: number[]): Promise<Decision[]> {
   const url = "https://dati.cortecostituzionale.it/opendata/distribuzione/pronunce/P_json2001_oggi.zip";
   const outer = unzipSync(new Uint8Array(await (await get(url, 300_000)).arrayBuffer()));
@@ -84,6 +107,19 @@ export async function importCorte(years: number[]): Promise<Decision[]> {
       out.push(...data.elenco_pronunce.map(mapCorte));
     }
   }
+  await sleep(PAUSE_MS);
+  const mUrl = "https://dati.cortecostituzionale.it/opendata/distribuzione/massime/CC_M_2001_2015_json.zip";
+  const mOuter = unzipSync(new Uint8Array(await (await get(mUrl, 300_000)).arrayBuffer()));
+  const notes = new Map<string, Headnote[]>();
+  for (const [name, bytes] of Object.entries(mOuter)) {
+    const y = Number(name.match(/_(\d{4})_json\.zip$/)?.[1]);
+    if (!years.includes(y)) continue;
+    for (const [, json] of Object.entries(unzipSync(bytes))) {
+      const data = JSON.parse(decodeText(json)) as Record<string, MassimeRecord[]>;
+      for (const [k, v] of mapMassime(Object.values(data)[0] ?? [])) notes.set(k, v);
+    }
+  }
+  for (const d of out) d.headnotes = notes.get(d.id) ?? [];
   return out;
 }
 

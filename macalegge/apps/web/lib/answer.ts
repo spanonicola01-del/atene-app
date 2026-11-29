@@ -5,6 +5,7 @@
 import { bestSentence, chunkPages, rankChunks } from "@macalegge/shared";
 import type { CaseCitation, ChatCitation, Citation } from "./store";
 import { citeLabel, type Decision } from "./caselaw/types";
+import type { NormHit } from "./norms/fetch";
 
 export interface Passage {
   id: string;
@@ -84,7 +85,18 @@ export function splitCitations(content: string): ({ type: "text"; text: string }
 // ------------------------------------------------------------------ documenti della pratica + giurisprudenza pubblica
 
 /** Il passaggio di una decisione da citare: dal testo integrale se c'è, altrimenti da oggetto ed esito. */
-export function decisionPassage(question: string, d: Decision): { passage: string; full_text_read: boolean } {
+export function decisionPassage(question: string, d: Decision): { passage: string; full_text_read: boolean; headnote?: string } {
+  // la massima ufficiale è il principio di diritto già riassunto dalla Corte: si preferisce al testo
+  if (d.headnotes?.length) {
+    const ranked = rankChunks(question, d.headnotes.map((h) => ({ ...h, text: `${h.title} ${h.text}` })), 1)[0]?.item;
+    if (ranked) {
+      const h = d.headnotes.find((x) => x.number === ranked.number)!;
+      // la massima enuncia il principio all'inizio: se è lunga si taglia lì, a fine parola, mai da metà frase
+      const text = h.text.replace(/\s+/g, " ");
+      const passage = text.length > 600 ? `${text.slice(0, 600).replace(/\s+\S*$/, "")}…` : text;
+      return { passage, full_text_read: true, headnote: h.number };
+    }
+  }
   if (d.full_text) {
     const chunks = chunkPages([{ page: 1, text: d.full_text }]);
     const best = rankChunks(question, chunks, 1)[0]?.item ?? chunks[0];
@@ -96,17 +108,23 @@ export function decisionPassage(question: string, d: Decision): { passage: strin
 
 const fmtDate = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : null);
 
-export function answerWithSources(question: string, passages: Passage[], decisions: Decision[], searched: string[]): Answer {
+export function answerWithSources(question: string, passages: Passage[], decisions: Decision[], searched: string[], norms: NormHit[] = []): Answer {
   const docs = passages.length || searched.includes("Documenti della pratica")
     ? answerFromDocuments(question, passages) : { content: "", citations: [] as ChatCitation[], steps: [], grounded: false };
   const docCites = docs.grounded ? docs.citations : [];
   const steps = [`Cercato in: ${searched.join(", ") || "nessuna fonte"}`];
   if (docs.grounded) steps.push(`Documenti: ${docCites.filter((c) => c.used).length} passaggi citati`);
 
+  const normCites: CaseCitation[] = norms.slice(0, 4).map((n, i) => ({
+    number: docCites.length + i + 1, used: true, kind: "norm", decision_id: n.id, title: n.title, url: n.url,
+    passage: n.full_text_read && n.passage.length > 600 ? bestSentence(question, n.passage).text : n.passage,
+    date: n.vigenza, full_text_read: n.full_text_read,
+  }));
+  if (norms.length) steps.push(`Normativa: ${normCites.length} ${normCites.length === 1 ? "atto" : "atti"}`);
   const caseCites: CaseCitation[] = decisions.slice(0, 4).map((d, i) => {
     const p = decisionPassage(question, d);
-    return { number: docCites.length + i + 1, used: true, kind: "case_law", decision_id: d.id, title: citeLabel(d),
-      url: d.source_url, passage: p.passage, date: fmtDate(d.published_on), full_text_read: p.full_text_read };
+    return { number: docCites.length + normCites.length + i + 1, used: true, kind: "case_law", decision_id: d.id, title: citeLabel(d),
+      url: d.source_url, passage: p.passage, date: fmtDate(d.published_on), full_text_read: p.full_text_read, headnote: p.headnote };
   });
   if (decisions.length) steps.push(`Giurisprudenza: ${caseCites.length} decisioni pertinenti`);
 
@@ -115,9 +133,13 @@ export function answerWithSources(question: string, passages: Passage[], decisio
     parts.push("Nei documenti della pratica:");
     parts.push(...docCites.filter((c) => c.used).map((c) => `«${c.passage.replace(/\s+/g, " ")}» [[${c.number}]]`));
   }
+  if (normCites.length) {
+    parts.push("Nella normativa:");
+    parts.push(...normCites.map((c) => `${c.title}${c.date ? ` (${c.date})` : ""}: «${c.passage}»${c.full_text_read ? "" : " (titolo dell'atto, testo non letto)"} [[${c.number}]]`));
+  }
   if (caseCites.length) {
     parts.push("Nella giurisprudenza:");
-    parts.push(...caseCites.map((c) => `${c.title}${c.date ? ` (${c.date})` : ""}: «${c.passage}»${c.full_text_read ? "" : " (dati di riepilogo, testo integrale non letto)"} [[${c.number}]]`));
+    parts.push(...caseCites.map((c) => `${c.title}${c.headnote ? `, massima n. ${c.headnote}` : ""}${c.date ? ` (${c.date})` : ""}: «${c.passage}»${c.full_text_read ? "" : " (dati di riepilogo, testo integrale non letto)"} [[${c.number}]]`));
   }
   if (!parts.length) {
     return {
@@ -128,5 +150,5 @@ export function answerWithSources(question: string, passages: Passage[], decisio
     };
   }
   parts.push("Modalità di prova: riporto i passaggi senza interpretarli. L'analisi con l'AI arriva con la chiave API.");
-  return { content: parts.join("\n\n"), citations: [...docCites, ...caseCites], steps, grounded: true };
+  return { content: parts.join("\n\n"), citations: [...docCites, ...normCites, ...caseCites], steps, grounded: true };
 }

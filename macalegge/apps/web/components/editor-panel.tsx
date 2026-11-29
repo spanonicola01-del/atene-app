@@ -12,11 +12,21 @@ const LABEL: Record<DraftVersion["label"], string> = {
 };
 const fmt = new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" });
 
-export function EditorPanel({ draftId, versions, current, published, readOnly, selectionWords, onRestore, onPin, onPreview }: {
+export function EditorPanel({ draftId, versions, current, published, readOnly, selectionWords, onRestore, onPin, onPreview, aiEnabled, onAsk }: {
   draftId: string; versions: DraftVersion[]; current: number; published: number | null; readOnly: boolean; selectionWords: number;
   onRestore: (n: number) => void; onPin: (n: number, pinned: boolean) => void; onPreview: (v: DraftVersion) => void;
+  aiEnabled: boolean; onAsk: (instruction: string) => Promise<string | null>; // restituisce un errore o null
 }) {
   const [tab, setTab] = useState("history");
+  const [ask, setAsk] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+  async function submitAsk() {
+    setAsking(true); setAskError(null);
+    const err = await onAsk(ask);
+    setAsking(false);
+    if (err) setAskError(err); else setAsk("");
+  }
   const sorted = [...versions].sort((a, b) => b.number - a.number);
   return (
     <Tabs.Root value={tab} onValueChange={setTab} className="flex h-full flex-col">
@@ -62,13 +72,17 @@ export function EditorPanel({ draftId, versions, current, published, readOnly, s
         {selectionWords > 0 && <Badge tone="accent" className="justify-self-start">Testo selezionato · {selectionWords} {selectionWords === 1 ? "parola" : "parole"}</Badge>}
         <div className="grid gap-2 rounded-md bg-surface p-3 text-sm text-text-muted">
           <p className="flex items-center gap-2 font-medium text-text"><Sparkles className="h-4 w-4" aria-hidden /> Modifiche con l'AI</p>
-          <p>Seleziona una clausola e chiedi, per esempio, «rendila più favorevole al conduttore»: l'AI cambierà solo quel passaggio e potrai accettare o annullare.</p>
-          <p>Arriva con la chiave API di Anthropic. Per ora l'editor funziona senza AI.</p>
+          <p>Seleziona una clausola e chiedi, per esempio, «rendila più favorevole al conduttore»: l'AI cambia solo quel passaggio. Ctrl+Z annulla.</p>
+          {!aiEnabled && <p>Non attiva: serve la chiave API di Anthropic nell'ambiente.</p>}
         </div>
-        <label htmlFor="editor-ask" className="sr-only">Chiedi all'AI</label>
-        <textarea id="editor-ask" rows={3} disabled placeholder="Disponibile con la chiave API"
-          className="rounded-md border border-border-input bg-surface px-3 py-2 text-sm" />
-        <Button disabled className="justify-self-end">Invia</Button>
+        <label htmlFor="editor-ask" className="sr-only">Cosa cambiare nel passaggio selezionato</label>
+        <textarea id="editor-ask" rows={3} value={ask} onChange={(e) => setAsk(e.target.value)} disabled={!aiEnabled || readOnly || asking}
+          placeholder={aiEnabled ? "Es. rendi il preavviso di sei mesi" : "Disponibile con la chiave API"}
+          className="rounded-md border border-border-input bg-bg px-3 py-2 text-sm disabled:bg-surface" />
+        {askError && <p role="alert" className="text-sm text-danger">{askError}</p>}
+        <Button className="justify-self-end" loading={asking} disabled={!aiEnabled || readOnly || !ask.trim() || selectionWords === 0} onClick={submitAsk}>
+          Modifica la selezione
+        </Button>
       </Tabs.Content>
     </Tabs.Root>
   );

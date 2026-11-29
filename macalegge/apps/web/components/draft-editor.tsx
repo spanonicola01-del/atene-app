@@ -29,8 +29,8 @@ function useSession() {
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 
-export function DraftEditor({ projectId, draftId, name, html, current: initialCurrent, published: initialPublished, versions: initialVersions }: {
-  projectId: string; draftId: string; name: string; html: string; current: number; published: number | null; versions: DraftVersion[];
+export function DraftEditor({ projectId, draftId, name, html, current: initialCurrent, published: initialPublished, versions: initialVersions, aiEnabled }: {
+  projectId: string; draftId: string; name: string; html: string; current: number; published: number | null; versions: DraftVersion[]; aiEnabled: boolean;
 }) {
   const session = useSession();
   const [lock, setLock] = useState<"pending" | "mine" | "other">("pending");
@@ -162,6 +162,23 @@ export function DraftEditor({ projectId, draftId, name, html, current: initialCu
     if (!r.ok) setNotice({ tone: "danger", text: "Il nome non è stato salvato." });
   }
 
+  /** Riscrive con l'AI solo il passaggio selezionato; la modifica è una normale transazione dell'editor (Ctrl+Z annulla). */
+  async function askAi(instruction: string): Promise<string | null> {
+    if (!editor || !session) return "Editor non pronto.";
+    const { from, to } = editor.state.selection;
+    if (from === to) return "Seleziona prima il passaggio da modificare.";
+    const selection = editor.state.doc.textBetween(from, to, "\n");
+    const r = await fetch(`/api/drafts/${draftId}/ai-edit`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ session, selection, instruction, documentText: editor.getText() }),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) return out.error ?? "Modifica non riuscita.";
+    editor.chain().focus().insertContentAt({ from, to }, out.replacement).run();
+    setNotice({ tone: "success", text: `Passaggio modificato dall'AI: ${out.note} (Ctrl+Z per annullare).` });
+    return null;
+  }
+
   async function pin(number: number, pinned: boolean) {
     await fetch(`/api/drafts/${draftId}/pin`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ number, pinned }) });
     void refresh();
@@ -221,7 +238,7 @@ export function DraftEditor({ projectId, draftId, name, html, current: initialCu
           <aside aria-label="Cronologia e chat" className="fixed inset-0 z-30 w-full border-l border-border bg-surface pt-header lg:static lg:z-auto lg:w-panel lg:shrink-0 lg:pt-0">
             <div className="absolute right-2 top-2 lg:hidden"><IconButton label="Chiudi il pannello" onClick={() => setPanel(false)}><X className="h-4 w-4" /></IconButton></div>
             <EditorPanel draftId={draftId} versions={versions} current={current} published={published} readOnly={lock !== "mine"}
-              selectionWords={count.sel} onRestore={restore} onPin={pin} onPreview={setPreview} />
+              selectionWords={count.sel} onRestore={restore} onPin={pin} onPreview={setPreview} aiEnabled={aiEnabled} onAsk={askAi} />
           </aside>
         )}
       </div>

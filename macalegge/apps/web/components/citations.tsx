@@ -1,6 +1,6 @@
 "use client";
 import * as HoverCard from "@radix-ui/react-hover-card";
-import { ExternalLink, FileText, Gavel } from "lucide-react";
+import { BookOpen, ExternalLink, FileText, Gavel } from "lucide-react";
 import Link from "next/link";
 import type { ChatCitation, Citation } from "@/lib/store";
 import { cn } from "./ui/cn";
@@ -33,7 +33,7 @@ export function CitationPill({ c, projectId, onSelect }: { c: ChatCitation; proj
 }
 
 function PassagePreview({ c }: { c: ChatCitation }) {
-  const Icon = c.kind === "document" ? FileText : Gavel;
+  const Icon = c.kind === "document" ? FileText : c.kind === "norm" ? BookOpen : Gavel;
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-2 text-sm text-text-muted">
@@ -44,10 +44,12 @@ function PassagePreview({ c }: { c: ChatCitation }) {
       <p className="line-clamp-4 font-serif text-sm">«{c.passage}»</p>
       {c.kind === "document"
         ? <p className="text-xs text-text-muted">Pagina {c.page}</p>
-        : <p className="text-xs text-text-muted">
-            {c.date ? `Depositata il ${c.date} · ` : ""}
-            {c.full_text_read ? "Dal testo integrale" : "Dai dati di riepilogo pubblicati: testo integrale non letto"}
-          </p>}
+        : c.kind === "norm"
+          ? <p className="text-xs text-text-muted">{c.date ? `${c.date[0].toUpperCase()}${c.date.slice(1)} · ` : ""}{c.full_text_read ? "Testo vigente dell'articolo" : "Titolo dell'atto: testo non letto"}</p>
+          : <p className="text-xs text-text-muted">
+              {c.date ? `Depositata il ${c.date} · ` : ""}
+              {c.headnote ? `Dalla massima n. ${c.headnote}` : c.full_text_read ? "Dal testo integrale" : "Dai dati di riepilogo pubblicati: testo integrale non letto"}
+            </p>}
     </div>
   );
 }

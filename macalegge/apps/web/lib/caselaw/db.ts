@@ -5,7 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { terms } from "@macalegge/shared";
-import { SOURCE_GROUPS, type Court, type Decision, type SourceGroup } from "./types";
+import { SOURCE_GROUPS, type Court, type Decision, type Headnote, type SourceGroup } from "./types";
 
 export * from "./types";
 
@@ -27,6 +27,8 @@ export function openCaseLaw(file?: string): DB {
     create index if not exists decisions_court on decisions (court, year);
     create virtual table if not exists decisions_fts using fts5(id unindexed, body, tokenize = "unicode61 remove_diacritics 2");
     create table if not exists sync_log (source text, started_at text, finished_at text, added integer, note text);
+    create table if not exists norms_cache (key text primary key, json text not null, fetched_at text not null);
+    create table if not exists headnotes (decision_id text not null, number text not null, title text, text text not null, primary key (decision_id, number));
   `);
   if (!file) db = conn;
   return conn;
@@ -34,19 +36,26 @@ export function openCaseLaw(file?: string): DB {
 
 /** Testo indicizzato: oggetto, esito, numero e (se c'è) testo integrale, ridotti alla radice. */
 function indexBody(d: Decision) {
-  return terms([d.seat, d.subject, d.outcome, d.full_text, d.number, d.appeal_number].filter(Boolean).join(" ")).join(" ");
+  const notes = (d.headnotes ?? []).map((h) => `${h.title} ${h.text}`);
+  return terms([d.seat, d.subject, d.outcome, d.full_text, d.number, d.appeal_number, ...notes].filter(Boolean).join(" ")).join(" ");
 }
 
 export function upsertDecisions(rows: Decision[], conn = openCaseLaw()): number {
   const ins = conn.prepare(`insert or replace into decisions (${COLS.join(",")}) values (${COLS.map(() => "?").join(",")})`);
   const del = conn.prepare("delete from decisions_fts where id = ?");
   const fts = conn.prepare("insert into decisions_fts (id, body) values (?, ?)");
+  const delNotes = conn.prepare("delete from headnotes where decision_id = ?");
+  const insNote = conn.prepare("insert or replace into headnotes values (?, ?, ?, ?)");
   conn.exec("begin");
   try {
     for (const d of rows) {
       ins.run(...COLS.map((c) => (d[c] ?? null) as string | number | null));
       del.run(d.id);
       fts.run(d.id, indexBody(d));
+      if (d.headnotes) {
+        delNotes.run(d.id);
+        for (const h of d.headnotes) insNote.run(d.id, h.number, h.title, h.text);
+      }
     }
     conn.exec("commit");
   } catch (e) {
@@ -67,6 +76,10 @@ export function searchDecisions(query: string, courts: Court[], limit = 5, conn 
     where decisions_fts match ? and d.court in (${courts.map(() => "?").join(",")})
     order by score limit ?`).all(match, ...courts, limit) as unknown as (Decision & { score: number })[];
   return rows;
+}
+
+export function getHeadnotes(id: string, conn = openCaseLaw()): Headnote[] {
+  return conn.prepare("select number, title, text from headnotes where decision_id = ? order by number").all(id) as unknown as Headnote[];
 }
 
 export function getDecision(id: string, conn = openCaseLaw()): Decision | null {

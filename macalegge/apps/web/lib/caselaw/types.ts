@@ -28,7 +28,11 @@ export interface Decision {
   dataset: string;          // provenienza
   full_text: string | null; // solo se pubblicato come dato aperto o letto alla fonte
   ecli: string | null;
+  /** massime ufficiali (Corte costituzionale); non è una colonna: sta nella tabella headnotes */
+  headnotes?: Headnote[];
 }
+
+export interface Headnote { number: string; title: string; text: string }
 
 /** Etichetta di citazione: "Corte cost., sent. n. 1/2025", "TAR Toscana - Firenze, Sez. III, sent. n. 162/2026". */
 export function citeLabel(d: Decision): string {

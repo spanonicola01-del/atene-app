@@ -9,7 +9,7 @@ Elaborazione asincrona con stato in elaborazione/pronto/errore,file,must,yes,par
 Cartelle e cartelle di sistema (Review Bozze Chat uploads),file,should,yes,no,
 Visualizzatore documento con passaggio evidenziato,file,must,yes,partial,vista testo per pagina con evidenziazione esatta; non ancora l'impaginazione del PDF
 Copia anonimizzata di un documento,file,could,yes,no,
-Chat con allegati,chat,must,yes,partial,risponde sui documenti pronti del progetto; niente allegati per singolo messaggio; risposta estrattiva senza AI
+Chat con allegati,chat,must,yes,partial,"risposta con Claude e citazioni ricondotte alle fonti, pronta ma non provata con l'API vera; senza chiave risposta estrattiva; niente allegati per singolo messaggio"
 Menzione @ di documenti progetti e playbook,chat,should,yes,no,
 Risposte in streaming che continuano in background con notifica,chat,should,yes,no,
 Modalità Standard / Ragionamento approfondito / Veloce,chat,could,yes,no,
@@ -18,8 +18,8 @@ Storico chat con ricerca rinomina duplica elimina,chat,must,yes,no,
 Chat temporanea senza salvataggio,chat,could,yes,no,
 Suggerimenti dei passi successivi,chat,could,yes,no,
 Modalità Ricerca con scelta di giurisdizioni e fonti,ricerca,must,yes,partial,"scelta delle fonti con conteggi, ricordata nel browser; niente giurisdizioni estere"
-Fonti pubbliche italiane (Normattiva Gazzetta Ufficiale),ricerca,must,no,no,al posto di One LEGALE; accesso da verificare
-EUR-Lex (giurisprudenza e normativa UE),ricerca,must,yes,no,
+Fonti pubbliche italiane (Normattiva Gazzetta Ufficiale),ricerca,must,no,partial,"Normattiva (API Open Data, CC BY 4.0): testo vigente degli articoli citati nella domanda, con vigenza e link URN; codici civile, procedura civile, penale; niente ricerca per argomento (l'API non ordina per pertinenza); Gazzetta Ufficiale no"
+EUR-Lex (giurisprudenza e normativa UE),ricerca,must,yes,partial,"atti UE per riferimento (regolamento, direttiva, GDPR) e ricerca nei titoli via Cellar; testo degli articoli UE e giurisprudenza UE no"
 Ricerca web con avviso fonte non verificata,ricerca,should,yes,no,
 Citazioni numerate con hover sul passaggio,citazioni,must,yes,yes,anteprima al passaggio del mouse e al focus; clic apre il passaggio
 Elenco citazioni (usate e anche rilevanti),citazioni,must,yes,yes,
@@ -36,14 +36,14 @@ Crea o modifica playbook parlando con la chat,review,could,yes,no,
 Auto Mode: topic con domanda e fonti al posto delle regole,review,could,yes,no,
 Esecuzione Review su uno o più file,review,must,yes,yes,"scelta dei documenti pronti, esecuzione in background, aggiornamento automatico"
 Esito per Topic con badge di rischio e motivazione,review,must,yes,partial,badge calcolato dagli esiti; senza AI gli esiti restano non verificabili
-Esito per regola (soddisfatta / rilevata / non verificabile),review,must,yes,partial,interfaccia completa; senza AI ogni regola è non verificabile con i passaggi da controllare
+Esito per regola (soddisfatta / rilevata / non verificabile),review,must,yes,partial,"giudice con Claude pronto (output strutturato); si attiva con ANTHROPIC_API_KEY, non provato con l'API vera; senza chiave ogni regola è non verificabile"
 Citazioni nell'esito che aprono il documento al passaggio,review,must,yes,yes,
 Storico esecuzioni con filtri stato autore,review,should,yes,partial,elenco con stato e data; niente filtri né autore (manca il login)
 Export dell'esito Review in Word,review,should,yes,no,
 Review avviata dalla chat,review,should,yes,no,
 Pagina Drafting con modelli e bozze,stesura,must,yes,partial,bozze con stato di pubblicazione; modelli dello studio no
 Editor documento .docx con formattazione base,stesura,must,yes,yes,"grassetto, corsivo, sottolineato, barrato, titoli, elenchi, citazioni; import ed export .docx"
-Chat dell'editor con modifica mirata sul testo selezionato,stesura,must,yes,no,interfaccia predisposta (selezione con conteggio parole); serve l'AI
+Chat dell'editor con modifica mirata sul testo selezionato,stesura,must,yes,partial,"pronta con Claude (sostituisce solo la selezione, Ctrl+Z annulla); si attiva con ANTHROPIC_API_KEY, non provata con l'API vera"
 Modalità Suggerimento con modifiche da accettare o rifiutare,stesura,should,yes,no,
 Salvataggio automatico e cronologia versioni con ripristino,stesura,must,yes,yes,"30 secondi, Ctrl+S, ultime 20 + partenza + pubblicata + fissate, ripristino senza perdite"
 Pubblica versione,stesura,could,yes,yes,la chat cita la versione pubblicata
@@ -73,5 +73,5 @@ Notifiche push (risposta pronta review completata),mobile,should,no,no,aggiunta
 Giurisprudenza amministrativa (TAR Consiglio di Stato CGARS) da OpenGA,ricerca,must,no,partial,"indice 2026 (53.791 provvedimenti): si cita oggetto ed esito, dichiarati come dati di riepilogo; testo integrale non letto"
 Sentenze di Cassazione civili e penali da SentenzeWeb,ricerca,must,no,no,italgiure.giustizia.it chiude la connessione dall'ambiente di sviluppo
 Ricerca di una decisione per numero (es. Cass. civ. n. 12345/2024),ricerca,should,no,no,aggiunta
-Pronunce e massime della Corte costituzionale (open data con testo integrale),ricerca,must,no,partial,pronunce 2022-2026 con testo integrale citato; massime non ancora importate
+Pronunce e massime della Corte costituzionale (open data con testo integrale),ricerca,must,no,yes,pronunce 2022-2026 con testo integrale e 3.244 massime ufficiali citate
 Giustizia sportiva: Collegio di Garanzia CONI (indice) e FIGC (link),ricerca,should,no,partial,"aggiunta; CONI 2022-2026 (262 decisioni) cercabile per numero e parti, non per argomento; FIGC solo link: niente dato aperto"

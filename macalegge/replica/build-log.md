@@ -46,3 +46,10 @@ Screenshot in `replica/clone-screens/`. Nessuno screenshot dell'originale: il co
 - Test unitari: 24 in `packages/shared`, 45 in `apps/web` (lettori di Corte, OpenGA e CONI su campioni del formato ufficiale, Windows-1252, indice con ricerca per radice e filtro per corte, nessun doppione, sintassi di ricerca nella domanda innocua, risposta combinata con numerazione e dichiarazione dei dati di riepilogo).
 - Dati veri importati: 1.137 pronunce, 53.791 provvedimenti amministrativi, 262 decisioni CONI. Nessun carattere rovinato dopo la correzione della codifica.
 - Browser: conteggi nel pannello, link FIGC, citazione della Corte che apre la scheda ufficiale (es. sent. 128/2024 su licenziamento e reintegrazione), anteprima dal testo integrale, TAR dichiarato come riepilogo, scelta ricordata, pannello dentro lo schermo a 390 px. Regressione di chat, Review e Stesura: passate. La prova della Review è fallita una volta su quattro (attesa scaduta subito dopo il riavvio del server): da tenere d'occhio.
+
+## Normativa, massime e AI (2026-11-29)
+
+- Normattiva e EUR-Lex dal vivo: art. 27 l. 392/1978, art. 1571 c.c., art. 183 c.p.c., art. 640 c.p., art. 103 d.l. 18/2020 con testo vigente e data di vigenza; GDPR e d.lgs. 196/2003 per titolo. Corretti lungo la strada: "l." dentro "d.l." scambiato per una legge; codici civile, di procedura e penale con allegati diversi nell'URN (404 sul primo tentativo); lettere accentate come entità HTML ("&ograve;"); ricerca UE vuota con tre parole.
+- Massime: 3.244 per 1.078 pronunce; l'archivio "2001_2015" contiene anche gli anni successivi. Le massime lunghe ora si citano dall'inizio: tagliate in mezzo partivano a metà frase.
+- AI: modulo Claude scritto e tipizzato contro l'SDK; non provato con l'API vera per mancanza della chiave.
+- Test: 24 in `packages/shared`, 64 in `apps/web`. Browser: normativa, fonti, chat, Review e Stesura passate.

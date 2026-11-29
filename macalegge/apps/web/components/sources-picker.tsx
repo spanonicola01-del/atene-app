@@ -2,7 +2,7 @@
 import { ChevronDown, ExternalLink, Landmark } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
-export type SourceKey = "docs" | "corte_costituzionale" | "giustizia_amministrativa" | "giustizia_sportiva";
+export type SourceKey = "docs" | "normativa" | "corte_costituzionale" | "giustizia_amministrativa" | "giustizia_sportiva";
 export interface SourceInfo { key: SourceKey; label: string; count: number; unit: string; note?: string }
 
 const STORE = "macalegge:sources";
@@ -10,7 +10,7 @@ const FIGC = "https://www.figc.it/category/Corte-Federale-d%E2%80%99Appello";
 
 /** Fonti scelte, ricordate nel browser tra chat e pratiche. All'inizio: tutte quelle che hanno contenuti. */
 export function useSources(available: SourceInfo[]) {
-  const [selected, setSelected] = useState<SourceKey[]>(() => available.filter((s) => s.count > 0).map((s) => s.key));
+  const [selected, setSelected] = useState<SourceKey[]>(() => available.filter((s) => s.count !== 0).map((s) => s.key));
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as SourceKey[] | null;
@@ -46,7 +46,7 @@ export function SourcesPicker({ available, selected, toggle }: { available: Sour
               <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={selected.includes(s.key)} onChange={() => toggle(s.key)} />
               <span className="grid flex-1">
                 <span className="text-sm">{s.label}</span>
-                <span className="text-xs text-text-muted">{s.count ? `${s.count.toLocaleString("it-IT")} ${s.unit}` : `nessun ${s.unit === "documenti pronti" ? "documento pronto" : "dato nell'indice"}`}{s.note ? ` · ${s.note}` : ""}</span>
+                <span className="text-xs text-text-muted">{s.count < 0 ? "" : s.count ? `${s.count.toLocaleString("it-IT")} ${s.unit}` : `nessun ${s.unit === "documenti pronti" ? "documento pronto" : "dato nell'indice"}`}{s.note ? `${s.count < 0 ? "" : " · "}${s.note}` : ""}</span>
               </span>
             </label>
           ))}

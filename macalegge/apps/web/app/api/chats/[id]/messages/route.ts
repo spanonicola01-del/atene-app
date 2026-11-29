@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { answerWithSources } from "@/lib/answer";
-import { SOURCE_GROUPS, searchDecisions, type Court, type SourceGroup } from "@/lib/caselaw/db";
+import { answerWithSources, type Answer } from "@/lib/answer";
+import { AiRefusal, aiAnswer, aiEnabled } from "@/lib/ai/claude";
+import { assembleAnswer, buildSources } from "@/lib/ai/answer-ai";
+import { SOURCE_GROUPS, getHeadnotes, searchDecisions, type Court, type SourceGroup } from "@/lib/caselaw/db";
+import { findNorms, type NormHit } from "@/lib/norms/fetch";
+import { parseReferences } from "@/lib/norms/refs";
 import { addMessage, findByIdempotency, getChat, getProjectChunks, listMessages } from "@/lib/store";
 
 const Body = z.object({
@@ -9,7 +13,7 @@ const Body = z.object({
   idempotencyKey: z.string().uuid(),
   documentIds: z.array(z.string().uuid()).max(50).optional(),
   // "docs" = documenti della pratica; gli altri sono gruppi di giurisprudenza pubblica
-  sources: z.array(z.enum(["docs", "corte_costituzionale", "giustizia_amministrativa", "giustizia_sportiva"])).max(4).default(["docs"]),
+  sources: z.array(z.enum(["docs", "normativa", "corte_costituzionale", "giustizia_amministrativa", "giustizia_sportiva"])).max(5).default(["docs"]),
 });
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -36,12 +40,39 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const user = addMessage({ chat_id: id, role: "user", content: body.data.content, status: "done", grounded: true,
     steps: [], citations: [], idempotency_key: body.data.idempotencyKey });
   const { sources, content, documentIds } = body.data;
-  const groups = sources.filter((x): x is SourceGroup => x !== "docs");
+  const groups = sources.filter((x): x is SourceGroup => x !== "docs" && x !== "normativa");
   const courts = groups.flatMap((g) => SOURCE_GROUPS[g].courts as Court[]);
-  const searched = [...(sources.includes("docs") ? ["Documenti della pratica"] : []), ...groups.map((g) => SOURCE_GROUPS[g].label)];
+  const searched = [...(sources.includes("docs") ? ["Documenti della pratica"] : []), ...(sources.includes("normativa") ? ["Leggi e regolamenti"] : []),
+    ...groups.map((g) => SOURCE_GROUPS[g].label)];
   let decisions: ReturnType<typeof searchDecisions> = [];
-  try { decisions = searchDecisions(content, courts, 4); } catch (e) { console.error("ricerca giurisprudenza non riuscita:", e); /* si risponde con le altre fonti */ }
-  const a = answerWithSources(content, sources.includes("docs") ? getProjectChunks(chat.project_id, documentIds) : [], decisions, searched);
+  try {
+    decisions = searchDecisions(content, courts, 4).map((d) => ({ ...d, headnotes: getHeadnotes(d.id) }));
+  } catch (e) { console.error("ricerca giurisprudenza non riuscita:", e); /* si risponde con le altre fonti */ }
+  let norms: NormHit[] = [];
+  const normErrors: string[] = [];
+  if (sources.includes("normativa")) {
+    try {
+      const r = await findNorms(content, parseReferences(content));
+      norms = r.hits;
+      normErrors.push(...r.errors);
+    } catch (e) { console.error("ricerca normativa non riuscita:", e); normErrors.push("fonti normative non raggiungibili"); }
+  }
+  const passages = sources.includes("docs") ? getProjectChunks(chat.project_id, documentIds) : [];
+  let a: Answer = answerWithSources(content, passages, decisions, searched, norms);
+  if (aiEnabled() && searched.length) {
+    const entries = buildSources(content, passages, norms, decisions);
+    if (entries.length) {
+      try {
+        a = assembleAnswer(await aiAnswer(content, entries.map((e) => e.source)), entries, [`Cercato in: ${searched.join(", ")}`]);
+      } catch (e) {
+        console.error("risposta con Claude non riuscita:", e);
+        a.steps.push(e instanceof AiRefusal ? "Claude ha rifiutato la richiesta: risposta in modalità di prova." : "Claude non disponibile: risposta in modalità di prova.");
+      }
+    }
+  }
+  if (normErrors.length) a.steps.push(`Normativa, non trovato: ${normErrors.join("; ")}`);
+  if (sources.includes("normativa") && !parseReferences(content).length)
+    a.steps.push("Per le leggi italiane scrivi il riferimento (es. art. 1571 c.c., art. 27 l. 392/1978): la ricerca per parole di Normattiva non ordina per pertinenza.");
   const assistant = addMessage({ chat_id: id, role: "assistant", content: a.content, status: "done", grounded: a.grounded,
     steps: a.steps, citations: a.citations, idempotency_key: null });
   return NextResponse.json({ user, assistant }, { status: 201 });

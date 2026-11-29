@@ -3,6 +3,7 @@
 import { bestSentence, rankChunks, topicRisk, type PositionKind, type RuleOutcome } from "@macalegge/shared";
 import type { Citation } from "./store";
 import type { Playbook, Position, Rule, Topic, TopicResult } from "./review-types";
+import { AiRefusal, aiJudgeRule } from "./ai/claude";
 
 export interface Passage {
   id: string;
@@ -29,6 +30,21 @@ export const extractiveJudge: Judge = {
       reasoning: "Modalità di prova: questi sono i passaggi da controllare. Il giudizio sulla regola arriva con l'AI.",
       cite: passages.slice(0, 2).map((p) => p.id),
     };
+  },
+};
+
+/** Giudice con Claude. Se una regola non si riesce a giudicare, resta "non verificabile" con il motivo: la Review continua. */
+export const claudeJudge: Judge = {
+  name: "claude",
+  async judge({ topic, position, rule, passages }) {
+    try {
+      return await aiJudgeRule({ topic: topic.name, positionKind: position.kind, rule: rule.text,
+        passages: passages.map((p) => ({ id: p.id, text: p.text })) });
+    } catch (e) {
+      return { outcome: "not_verifiable", cite: passages.slice(0, 2).map((p) => p.id),
+        reasoning: e instanceof AiRefusal ? "Claude non ha giudicato questa regola (richiesta rifiutata): controlla i passaggi citati."
+          : "Giudizio non disponibile per un errore del servizio: controlla i passaggi citati." };
+    }
   },
 };
 

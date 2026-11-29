@@ -12,7 +12,7 @@ Nome scelto dallo studio il 2026-11-29: **Macalegge**. Il nome dell'originale no
 | database | Postgres su Supabase, regione UE (Francoforte), con `pgvector` | un solo database per dati, ricerca testuale (`italian`) e vettoriale; GDPR |
 | auth | Supabase Auth, **solo link via email** (niente password), registrazione pubblica disattivata: si entra su invito | cookie http-only, RLS legata a `auth.uid()`; un amministratore invita i colleghi |
 | file | Supabase Storage, bucket privato `documents`, URL firmati a scadenza breve | stessi permessi del database |
-| AI | API Claude: `claude-sonnet-5-5` (Standard), `claude-opus-5-5` (Ragionamento approfondito e Review), `claude-haiku-5-5` (Veloce, titoli chat) | API Citations nativa: le citazioni puntano a passaggi reali, non inventati |
+| AI | API Claude, `claude-opus-5-5` (configurabile con `MACALEGGE_MODEL`), SDK `@anthropic-ai/sdk`, ripiego lato server sui rifiuti (`fallbacks: "default"`) | ogni fonte è un documento con citazioni attive: la citazione indica la fonte di Macalegge, mai un testo non fornito |
 | embedding | Voyage `voyage-law-2` (1024 dimensioni) | addestrato su testi giuridici; usato solo per recuperare i passaggi |
 | ricerca su fonti pubbliche | strumenti `web_search` + `web_fetch` dell'API Claude con `allowed_domains` (normattiva.it, gazzettaufficiale.it, eur-lex.europa.eu, curia.europa.eu, italgiure.giustizia.it, giustizia-amministrativa.it, cortecostituzionale.it, coni.it, figc.it) | nessuno scraping nostro; fonti ufficiali; per EUR-Lex anche l'endpoint SPARQL pubblico di Cellar |
 | giurisprudenza | indice proprio `case_decisions`: TAR e Consiglio di Stato da OpenGA (API CKAN, CC BY 4.0); Cassazione da SentenzeWeb, decisione per decisione | vedi la sezione "Giurisprudenza" |
@@ -226,3 +226,17 @@ Ambiente cloud personale "macalegge" (creato il 2026-11-29): rete limitata ai re
 - I file della Corte costituzionale sono in Windows-1252, non in UTF-8: la lettura prova UTF-8 in modo rigoroso e poi Windows-1252.
 - FIGC: le decisioni sono caricate dal browser tramite un servizio interno del sito, non pubblicato come dato aperto; non lo usiamo. La fonte resta un link alla pagina ufficiale finché non esiste un dato aperto o un feed.
 - CONI: dalla pagina ufficiale si leggono data, numero, R.G. e (a volte) le parti; senza il testo dei PDF la ricerca per argomento non trova nulla. Con l'AI: lettura dei soli PDF candidati, su richiesta.
+
+## AI con Claude (2026-11-29)
+
+- Si attiva solo se nell'ambiente c'è `ANTHROPIC_API_KEY`; senza, l'app resta in modalità di prova (nessuna risposta inventata). Codice in `apps/web/lib/ai/`.
+- **Chat:** passaggi della pratica, articoli di legge e decisioni diventano documenti con citazioni attive; la risposta viene rimontata con le citazioni di Macalegge numerate in ordine di lettura; il testo citato da Claude viene evidenziato nel documento. Se Claude rifiuta o non risponde, si torna alla risposta di prova e lo si dice nei passi.
+- **Review:** un giudizio per regola con output strutturato (`satisfied` / `violated` / `not_verifiable` + passaggi citati); sulla posizione non accettabile "violated" diventa "rilevata". Il rischio del tema resta calcolato dal codice. I passaggi del contratto sono in cache tra le regole dello stesso tema. Una regola non giudicata resta "non verificabile" con il motivo, la Review continua.
+- **Editor:** riscrive solo il passaggio selezionato con il resto della bozza come contesto; la modifica è una transazione dell'editor (Ctrl+Z annulla); serve avere la bozza in modifica.
+- **Non provato con l'API vera:** la chiave non è disponibile in questo ambiente. Sono testate le parti pure (citazioni -> fonti, numerazione, evidenziazione, esiti del giudice) e i tipi delle richieste contro l'SDK.
+
+## Normativa (2026-11-29)
+
+- **Normattiva:** API Open Data (`api.normattiva.it/t/normattiva.api/bff-opendata/v1/api/v1`, CC BY 4.0 dal 2026). Si riconoscono i riferimenti nella domanda (`lib/norms/refs.ts`: leggi, d.lgs., d.l., d.p.r., r.d., articoli di c.c. / c.p.c. / c.p.), si ricava la data con la ricerca avanzata e si legge l'articolo con `dettaglio-atto-urn`. Allegati verificati: c.c. `;262:2`, c.p.c. `;1443:1`, c.p. `;1398:1`. La ricerca per parole dell'API non ordina per pertinenza: non usata.
+- **EUR-Lex:** endpoint SPARQL di Cellar; titolo ufficiale per CELEX e ricerca full-text nei titoli italiani (`bif:contains`, 3 poi 2 parole). Testo degli articoli UE: non ancora.
+- Cache delle risposte: 30 giorni nella tabella `norms_cache`.

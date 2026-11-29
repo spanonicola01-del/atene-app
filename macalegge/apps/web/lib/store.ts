@@ -23,10 +23,12 @@ export interface Citation {
 }
 /** Citazione di una decisione pubblica (Corte costituzionale, giustizia amministrativa, giustizia sportiva). */
 export interface CaseCitation {
-  number: number; used: boolean; kind: "case_law"; decision_id: string;
+  number: number; used: boolean; kind: "case_law" | "norm"; decision_id: string; // per le norme: id dell'atto o dell'articolo
   title: string; url: string | null; passage: string; date: string | null;
-  /** false: il passaggio viene dai dati di riepilogo (oggetto, esito), il testo integrale non è stato letto */
+  /** false: il passaggio viene dai dati di riepilogo (oggetto, esito) o dal titolo dell'atto, il testo non è stato letto */
   full_text_read: boolean;
+  /** numero della massima citata (Corte costituzionale) */
+  headnote?: string;
 }
 export type ChatCitation = Citation | CaseCitation;
 export interface Message {
