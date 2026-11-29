@@ -2,8 +2,9 @@
 //  - `extractive` (questa): nessuna AI, riporta i passaggi più pertinenti dei documenti con citazioni vere;
 //  - `claude` (fase Backend): API Claude con i passaggi come documenti citabili e le fonti pubbliche.
 // La forma del risultato è quella che salva `addMessage` e che la UI mostra.
-import { bestSentence, rankChunks } from "@macalegge/shared";
-import type { Citation } from "./store";
+import { bestSentence, chunkPages, rankChunks } from "@macalegge/shared";
+import type { CaseCitation, ChatCitation, Citation } from "./store";
+import { citeLabel, type Decision } from "./caselaw/types";
 
 export interface Passage {
   id: string;
@@ -16,7 +17,7 @@ export interface Passage {
 
 export interface Answer {
   content: string; // testo con segnaposti [[n]] dove va la citazione n
-  citations: Citation[];
+  citations: ChatCitation[];
   steps: string[];
   grounded: boolean;
 }
@@ -78,4 +79,54 @@ export function splitCitations(content: string): ({ type: "text"; text: string }
   }
   if (last < content.length) out.push({ type: "text", text: content.slice(last) });
   return out;
+}
+
+// ------------------------------------------------------------------ documenti della pratica + giurisprudenza pubblica
+
+/** Il passaggio di una decisione da citare: dal testo integrale se c'è, altrimenti da oggetto ed esito. */
+export function decisionPassage(question: string, d: Decision): { passage: string; full_text_read: boolean } {
+  if (d.full_text) {
+    const chunks = chunkPages([{ page: 1, text: d.full_text }]);
+    const best = rankChunks(question, chunks, 1)[0]?.item ?? chunks[0];
+    if (best) return { passage: bestSentence(question, best.text).text.replace(/\s+/g, " "), full_text_read: true };
+  }
+  const summary = [d.subject, d.outcome && `Esito: ${d.outcome}`].filter(Boolean).join(". ");
+  return { passage: summary.replace(/\s+/g, " ") || "Nessun dato di riepilogo pubblicato.", full_text_read: false };
+}
+
+const fmtDate = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : null);
+
+export function answerWithSources(question: string, passages: Passage[], decisions: Decision[], searched: string[]): Answer {
+  const docs = passages.length || searched.includes("Documenti della pratica")
+    ? answerFromDocuments(question, passages) : { content: "", citations: [] as ChatCitation[], steps: [], grounded: false };
+  const docCites = docs.grounded ? docs.citations : [];
+  const steps = [`Cercato in: ${searched.join(", ") || "nessuna fonte"}`];
+  if (docs.grounded) steps.push(`Documenti: ${docCites.filter((c) => c.used).length} passaggi citati`);
+
+  const caseCites: CaseCitation[] = decisions.slice(0, 4).map((d, i) => {
+    const p = decisionPassage(question, d);
+    return { number: docCites.length + i + 1, used: true, kind: "case_law", decision_id: d.id, title: citeLabel(d),
+      url: d.source_url, passage: p.passage, date: fmtDate(d.published_on), full_text_read: p.full_text_read };
+  });
+  if (decisions.length) steps.push(`Giurisprudenza: ${caseCites.length} decisioni pertinenti`);
+
+  const parts: string[] = [];
+  if (docs.grounded) {
+    parts.push("Nei documenti della pratica:");
+    parts.push(...docCites.filter((c) => c.used).map((c) => `«${c.passage.replace(/\s+/g, " ")}» [[${c.number}]]`));
+  }
+  if (caseCites.length) {
+    parts.push("Nella giurisprudenza:");
+    parts.push(...caseCites.map((c) => `${c.title}${c.date ? ` (${c.date})` : ""}: «${c.passage}»${c.full_text_read ? "" : " (dati di riepilogo, testo integrale non letto)"} [[${c.number}]]`));
+  }
+  if (!parts.length) {
+    return {
+      content: searched.length
+        ? `Non ho trovato nulla di pertinente in: ${searched.join(", ")}. Prova con termini diversi o attiva altre fonti.`
+        : "Nessuna fonte attiva: scegli almeno una fonte sotto la casella di testo.",
+      citations: [], steps: [...steps, "Nessun risultato pertinente"], grounded: false,
+    };
+  }
+  parts.push("Modalità di prova: riporto i passaggi senza interpretarli. L'analisi con l'AI arriva con la chiave API.");
+  return { content: parts.join("\n\n"), citations: [...docCites, ...caseCites], steps, grounded: true };
 }

@@ -218,3 +218,11 @@ Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con cit
 ## Rete dell'ambiente di sviluppo
 
 Ambiente cloud personale "macalegge" (creato il 2026-11-29): rete limitata ai registri dei pacchetti e a openga.giustizia-amministrativa.it, www.giustizia-amministrativa.it, dati.cortecostituzionale.it, www.cortecostituzionale.it, www.coni.it, www.figc.it, www.normattiva.it, www.gazzettaufficiale.it, eur-lex.europa.eu, publications.europa.eu, www.italgiure.giustizia.it. Verificati raggiungibili il 2026-11-29 tutti tranne Italgiure (connessione chiusa durante lo scambio: da riprovare).
+
+## Indice della giurisprudenza nella versione di sviluppo (2026-11-29)
+
+- Senza Postgres, l'indice è un file SQLite (`.data/caselaw.db`) con ricerca FTS5 sulle parole ridotte alla radice italiana. Si carica con `process.getBuiltinModule("node:sqlite")`: il bundler di Next.js non risolve `node:sqlite`. In produzione resta `case_decisions` in Postgres.
+- Aggiornamento: `NODE_USE_ENV_PROXY=1 npx tsx scripts/sync-caselaw.ts --sources corte,openga,coni --years 2025,2026` (la variabile serve solo dietro il proxy dell'ambiente cloud). Contenuto al 2026-11-29: Corte costituzionale 2022-2026 (1.137 pronunce), giustizia amministrativa 2026 (53.791 provvedimenti, circa 12 minuti), CONI 2022-2026 (262 decisioni).
+- I file della Corte costituzionale sono in Windows-1252, non in UTF-8: la lettura prova UTF-8 in modo rigoroso e poi Windows-1252.
+- FIGC: le decisioni sono caricate dal browser tramite un servizio interno del sito, non pubblicato come dato aperto; non lo usiamo. La fonte resta un link alla pagina ufficiale finché non esiste un dato aperto o un feed.
+- CONI: dalla pagina ufficiale si leggono data, numero, R.G. e (a volte) le parti; senza il testo dei PDF la ricerca per argomento non trova nulla. Con l'AI: lettura dei soli PDF candidati, su richiesta.

@@ -16,13 +16,22 @@ export interface DocumentRow {
 export interface ChunkRow { id: string; document_id: string; ordinal: number; page: number; char_start: number; char_end: number; text: string }
 export interface PageRow { document_id: string; page: number; text: string }
 export interface Chat { id: string; project_id: string; title: string; created_at: string; updated_at: string }
+/** Citazione di un passaggio di un documento della pratica. */
 export interface Citation {
   number: number; used: boolean; kind: "document"; document_id: string; chunk_id: string;
   title: string; page: number; start: number; end: number; passage: string;
 }
+/** Citazione di una decisione pubblica (Corte costituzionale, giustizia amministrativa, giustizia sportiva). */
+export interface CaseCitation {
+  number: number; used: boolean; kind: "case_law"; decision_id: string;
+  title: string; url: string | null; passage: string; date: string | null;
+  /** false: il passaggio viene dai dati di riepilogo (oggetto, esito), il testo integrale non è stato letto */
+  full_text_read: boolean;
+}
+export type ChatCitation = Citation | CaseCitation;
 export interface Message {
   id: string; chat_id: string; role: "user" | "assistant"; content: string;
-  status: "done" | "failed"; grounded: boolean; steps: string[]; citations: Citation[];
+  status: "done" | "failed"; grounded: boolean; steps: string[]; citations: ChatCitation[];
   idempotency_key: string | null; created_at: string;
 }
 

@@ -17,7 +17,7 @@ Migliora prompt,chat,could,yes,no,
 Storico chat con ricerca rinomina duplica elimina,chat,must,yes,no,
 Chat temporanea senza salvataggio,chat,could,yes,no,
 Suggerimenti dei passi successivi,chat,could,yes,no,
-Modalità Ricerca con scelta di giurisdizioni e fonti,ricerca,must,yes,no,solo fonti pubbliche
+Modalità Ricerca con scelta di giurisdizioni e fonti,ricerca,must,yes,partial,"scelta delle fonti con conteggi, ricordata nel browser; niente giurisdizioni estere"
 Fonti pubbliche italiane (Normattiva Gazzetta Ufficiale),ricerca,must,no,no,al posto di One LEGALE; accesso da verificare
 EUR-Lex (giurisprudenza e normativa UE),ricerca,must,yes,no,
 Ricerca web con avviso fonte non verificata,ricerca,should,yes,no,
@@ -70,7 +70,8 @@ App mobile: chat con ricerca e citazioni,mobile,must,no,no,aggiunta
 App mobile: carica documento e scansione con fotocamera,mobile,should,no,no,aggiunta
 App mobile: avvio e lettura delle review,mobile,should,no,no,aggiunta
 Notifiche push (risposta pronta review completata),mobile,should,no,no,aggiunta
-Giurisprudenza amministrativa (TAR Consiglio di Stato CGARS) da OpenGA,ricerca,must,no,no,aggiunta; indice da open data CC BY 4.0; testo integrale solo se i termini lo consentono
-Sentenze di Cassazione civili e penali da SentenzeWeb,ricerca,must,no,no,aggiunta; lettura decisione per decisione; termini da verificare
+Giurisprudenza amministrativa (TAR Consiglio di Stato CGARS) da OpenGA,ricerca,must,no,partial,"indice 2026 (53.791 provvedimenti): si cita oggetto ed esito, dichiarati come dati di riepilogo; testo integrale non letto"
+Sentenze di Cassazione civili e penali da SentenzeWeb,ricerca,must,no,no,italgiure.giustizia.it chiude la connessione dall'ambiente di sviluppo
 Ricerca di una decisione per numero (es. Cass. civ. n. 12345/2024),ricerca,should,no,no,aggiunta
-Pronunce e massime della Corte costituzionale (open data con testo integrale),ricerca,must,no,no,aggiunta; CC BY-SA 3.0
+Pronunce e massime della Corte costituzionale (open data con testo integrale),ricerca,must,no,partial,pronunce 2022-2026 con testo integrale citato; massime non ancora importate
+Giustizia sportiva: Collegio di Garanzia CONI (indice) e FIGC (link),ricerca,should,no,partial,"aggiunta; CONI 2022-2026 (262 decisioni) cercabile per numero e parti, non per argomento; FIGC solo link: niente dato aperto"

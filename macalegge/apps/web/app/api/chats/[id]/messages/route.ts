@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { answerFromDocuments } from "@/lib/answer";
+import { answerWithSources } from "@/lib/answer";
+import { SOURCE_GROUPS, searchDecisions, type Court, type SourceGroup } from "@/lib/caselaw/db";
 import { addMessage, findByIdempotency, getChat, getProjectChunks, listMessages } from "@/lib/store";
 
 const Body = z.object({
   content: z.string().trim().min(1).max(8000),
   idempotencyKey: z.string().uuid(),
   documentIds: z.array(z.string().uuid()).max(50).optional(),
+  // "docs" = documenti della pratica; gli altri sono gruppi di giurisprudenza pubblica
+  sources: z.array(z.enum(["docs", "corte_costituzionale", "giustizia_amministrativa", "giustizia_sportiva"])).max(4).default(["docs"]),
 });
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +35,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const user = addMessage({ chat_id: id, role: "user", content: body.data.content, status: "done", grounded: true,
     steps: [], citations: [], idempotency_key: body.data.idempotencyKey });
-  const a = answerFromDocuments(body.data.content, getProjectChunks(chat.project_id, body.data.documentIds));
+  const { sources, content, documentIds } = body.data;
+  const groups = sources.filter((x): x is SourceGroup => x !== "docs");
+  const courts = groups.flatMap((g) => SOURCE_GROUPS[g].courts as Court[]);
+  const searched = [...(sources.includes("docs") ? ["Documenti della pratica"] : []), ...groups.map((g) => SOURCE_GROUPS[g].label)];
+  let decisions: ReturnType<typeof searchDecisions> = [];
+  try { decisions = searchDecisions(content, courts, 4); } catch (e) { console.error("ricerca giurisprudenza non riuscita:", e); /* si risponde con le altre fonti */ }
+  const a = answerWithSources(content, sources.includes("docs") ? getProjectChunks(chat.project_id, documentIds) : [], decisions, searched);
   const assistant = addMessage({ chat_id: id, role: "assistant", content: a.content, status: "done", grounded: a.grounded,
     steps: a.steps, citations: a.citations, idempotency_key: null });
   return NextResponse.json({ user, assistant }, { status: 201 });

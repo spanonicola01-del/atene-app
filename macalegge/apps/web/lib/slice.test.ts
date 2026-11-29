@@ -48,7 +48,8 @@ describe("risposta con citazioni", () => {
   it("cita il passaggio giusto e l'offset evidenzia esattamente quel testo", () => {
     const a = answerFromDocuments("Con quale preavviso può recedere il conduttore?", store.getProjectChunks("demo"));
     expect(a.grounded).toBe(true);
-    const first = a.citations.find((c) => c.number === 1)!;
+    const first = a.citations.find((c) => c.number === 1)! as import("./store").Citation;
+    expect(first.kind).toBe("document");
     expect(first.page).toBe(2);
     expect(first.passage).toMatch(/preavviso di almeno sei mesi/);
     const pageText = store.getPages(first.document_id).find((p) => p.page === first.page)!.text;

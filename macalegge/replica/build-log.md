@@ -19,6 +19,7 @@ Una riga per schermata: ID, data, stato, cosa manca, cosa è stato più difficil
 | S13 Stesura | 2026-11-29 | parziale | modelli e temi dello studio | — |
 | S14 Editor | 2026-11-29 | parziale | modifica mirata con l'AI (serve la chiave), modalità suggerimento, commenti, numerazione legale, tabelle, stampa | il salvataggio automatico registrato al primo render non vedeva mai il blocco acquisito: ora passa da un riferimento aggiornato. Su telefono il pannello partiva aperto e copriva la pagina |
 | S15 Cronologia | 2026-11-29 | fatto | — | la scheda Chat nascosta occupava metà pannello (la classe `grid` vince su `hidden`): le versioni vecchie sembravano sparite |
+| S07 Fonti | 2026-11-29 | parziale | Normattiva, Gazzetta Ufficiale, EUR-Lex, Cassazione (Italgiure non raggiungibile), massime della Corte, giurisdizioni estere | `node:sqlite` non risolto dal bundler (risolto con getBuiltinModule); file della Corte in Windows-1252 ("gi�"); pannello che sforava di 34 px su telefono; errori dell'indice nascosti dai catch, ora scritti nel log |
 | /design | 2026-11-29 | fatto | Dialog, Tabs, HoverCard isolati nella pagina | i pulsanti a sola icona perdevano la larghezza per un conflitto di classi di padding |
 
 ## Verifiche della fetta verticale (2026-11-29)
@@ -39,3 +40,9 @@ Screenshot in `replica/clone-screens/`. Nessuno screenshot dell'originale: il co
 
 - Test unitari: 24 in `packages/shared`, 31 in `apps/web` (HTML ripulito da script e attributi, andata e ritorno Word, file Word citabile, versioni, blocco tra due sessioni, conflitto, salvataggio automatico senza modifiche, ripristino senza perdite, conservazione delle versioni, pubblicazione letta dalla chat, nome automatico).
 - Percorso nel browser: bozza vuota, titolo e grassetto dalla barra, Ctrl+S, nome automatico, salvataggio automatico dopo 30 s (orologio simulato), pubblica, seconda scheda in sola lettura, ripristino avanti e indietro, cronologia completa, download .docx, la chat cita la bozza pubblicata, apertura di un file Word con titolo, grassetto ed elenco, editor su telefono. Rilanciate anche le prove di chat e Review: nessuna regressione.
+
+## Verifiche delle fonti pubbliche (2026-11-29)
+
+- Test unitari: 24 in `packages/shared`, 45 in `apps/web` (lettori di Corte, OpenGA e CONI su campioni del formato ufficiale, Windows-1252, indice con ricerca per radice e filtro per corte, nessun doppione, sintassi di ricerca nella domanda innocua, risposta combinata con numerazione e dichiarazione dei dati di riepilogo).
+- Dati veri importati: 1.137 pronunce, 53.791 provvedimenti amministrativi, 262 decisioni CONI. Nessun carattere rovinato dopo la correzione della codifica.
+- Browser: conteggi nel pannello, link FIGC, citazione della Corte che apre la scheda ufficiale (es. sent. 128/2024 su licenziamento e reintegrazione), anteprima dal testo integrale, TAR dichiarato come riepilogo, scelta ricordata, pannello dentro lo schermo a 390 px. Regressione di chat, Review e Stesura: passate. La prova della Review è fallita una volta su quattro (attesa scaduta subito dopo il riavvio del server): da tenere d'occhio.

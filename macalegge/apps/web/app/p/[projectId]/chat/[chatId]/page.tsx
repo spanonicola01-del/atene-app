@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ChatView } from "@/components/chat-view";
+import { chatSources } from "@/lib/chat-sources";
 import { getChat, listDocuments, listMessages } from "@/lib/store";
 
 export default async function ChatPage({ params }: { params: Promise<{ projectId: string; chatId: string }> }) {
@@ -7,5 +8,5 @@ export default async function ChatPage({ params }: { params: Promise<{ projectId
   const chat = getChat(chatId);
   if (!chat || chat.project_id !== projectId) notFound();
   const ready = listDocuments(projectId).filter((d) => d.status === "ready").length;
-  return <ChatView key={chatId} projectId={projectId} chatId={chatId} initial={listMessages(chatId)} readyDocs={ready} />;
+  return <ChatView key={chatId} projectId={projectId} chatId={chatId} initial={listMessages(chatId)} readyDocs={ready} sources={chatSources(ready)} />;
 }

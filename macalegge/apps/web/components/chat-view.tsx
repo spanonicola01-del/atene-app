@@ -8,10 +8,12 @@ import { splitCitations } from "@/lib/answer";
 import { CitationList, CitationPill } from "./citations";
 import { Button, IconButton } from "./ui/button";
 import { Badge } from "./ui/badge";
+import { SourcesPicker, useSources, type SourceInfo } from "./sources-picker";
 
-export function ChatView({ projectId, chatId, initial, readyDocs }: {
-  projectId: string; chatId: string | null; initial: Message[]; readyDocs: number;
+export function ChatView({ projectId, chatId, initial, readyDocs, sources: available }: {
+  projectId: string; chatId: string | null; initial: Message[]; readyDocs: number; sources: SourceInfo[];
 }) {
+  const { selected, toggle } = useSources(available);
   const router = useRouter();
   const [messages, setMessages] = useState(initial);
   const [text, setText] = useState("");
@@ -41,7 +43,7 @@ export function ChatView({ projectId, chatId, initial, readyDocs }: {
       const r = await fetch(`/api/chats/${id}/messages`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ content, idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({ content, idempotencyKey: crypto.randomUUID(), sources: selected }),
       });
       if (!r.ok) throw new Error();
       const { user, assistant } = (await r.json()) as { user: Message; assistant: Message };
@@ -88,13 +90,13 @@ export function ChatView({ projectId, chatId, initial, readyDocs }: {
             <label htmlFor="composer" className="sr-only">Scrivi la tua domanda</label>
             <textarea id="composer" rows={2} value={text} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              placeholder="Chiedi qualcosa sui documenti della pratica"
+              placeholder="Chiedi qualcosa sulla pratica o sulla giurisprudenza"
               className="resize-none bg-transparent text-base text-text outline-none placeholder:text-text-muted" />
             <div className="flex flex-wrap items-center gap-2">
               <Link href={`/p/${projectId}/files`} className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md px-3 text-sm hover:bg-surface-2">
                 <Paperclip className="h-4 w-4" aria-hidden /> File
               </Link>
-              <Badge tone="neutral">Ricerca su fonti pubbliche: in arrivo</Badge>
+              <SourcesPicker available={available} selected={selected} toggle={toggle} />
               <Button type="submit" className="ml-auto" loading={sending} disabled={!text.trim()}>
                 <Send className="h-4 w-4" aria-hidden /> Invia
               </Button>
