@@ -1,0 +1,145 @@
+# Architettura: nome provvisorio "Lex" (rifacimento delle funzioni base di Libra)
+
+Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnaposto, mai il nome dell'originale.
+
+## Stack
+
+| strato | scelta | perché |
+| --- | --- | --- |
+| web | Next.js 15 (App Router) + TypeScript + Tailwind + shadcn/ui (Radix) | un solo codice per pagine e API; componenti accessibili già pronti |
+| database | Postgres su Supabase, regione UE (Francoforte), con `pgvector` | un solo database per dati, ricerca testuale (`italian`) e vettoriale; GDPR |
+| auth | Supabase Auth (email + magic link, Google, Microsoft) | cookie http-only, RLS legata a `auth.uid()` |
+| file | Supabase Storage, bucket privato `documents`, URL firmati a scadenza breve | stessi permessi del database |
+| AI | API Claude: `claude-sonnet-5-5` (Standard), `claude-opus-5-5` (Ragionamento approfondito e Review), `claude-haiku-5-5` (Veloce, titoli chat) | API Citations nativa: le citazioni puntano a passaggi reali, non inventati |
+| embedding | Voyage `voyage-law-2` (1024 dimensioni) | addestrato su testi giuridici; usato solo per recuperare i passaggi |
+| ricerca su fonti pubbliche | strumenti `web_search` + `web_fetch` dell'API Claude con `allowed_domains` (normattiva.it, gazzettaufficiale.it, eur-lex.europa.eu, curia.europa.eu) | nessuno scraping nostro; fonti ufficiali; per EUR-Lex anche l'endpoint SPARQL pubblico di Cellar |
+| job | Inngest | passi con retry, concorrenza per team, log dei fallimenti; risposte che continuano senza browser |
+| tempo reale | Supabase Realtime (canale per messaggio / review) | lo streaming arriva anche se l'utente cambia pagina e torna |
+| editor | TipTap (ProseMirror) + import `.docx` con `mammoth`, export con `docx` | v1 con formattazione base; revisioni e commenti in v2 (vedi sotto) |
+| estrazione PDF | `unpdf` (pdf.js) per testo con pagina; PDF scansionati: lettura PDF nativa di Claude come OCR | pagina e offset servono per evidenziare il passaggio citato |
+| pagamenti | Stripe Checkout + Customer Portal + Billing (modalità test fino al deploy) | niente moduli carta nostri |
+| email | Resend dal dominio dell'utente | conferme, inviti, "review completata" |
+| hosting | Vercel, regione `fra1` | anteprime per ogni PR; vicino al database |
+| errori | Sentry | |
+
+Niente microservizi: un'app Next.js, un database, una coda di job.
+
+## Schema
+
+Tabelle: 28. Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
+
+Scelte che contano:
+- `review_runs.playbook_snapshot`: l'esito di una review resta uguale anche se il playbook cambia dopo.
+- Vincoli nel database, non nell'interfaccia: una sola posizione di partenza e una sola non accettabile per Topic (indici unici parziali); niente testo ideale sulla posizione non accettabile (check).
+- `citations.passage` conserva il testo esatto; `chunk_id` porta a pagina e offset per l'evidenziazione.
+- `messages.idempotency_key`: il doppio clic su "invia" non crea due domande.
+- Le chat sono private anche dentro un progetto condiviso.
+- I risultati di review e le risposte dell'AI li scrive solo il job (service role); il client non può.
+
+## API
+
+Tutte le route sono server-side, validano l'input con Zod e passano dal client Supabase con il JWT dell'utente (RLS attiva). Solo i job usano la service role.
+
+### F01 Domanda con fonti · F06 Export
+
+| metodo path | fa | chi | input | output |
+| --- | --- | --- | --- | --- |
+| POST /api/chats | crea chat nel progetto | edit sul progetto | project_id | chat |
+| POST /api/chats/:id/messages | salva la domanda e accoda la risposta | proprietario chat | testo, allegati[], modalità, research{giurisdizioni, fonti}, idempotency_key | message_id dell'assistente (stato `queued`) |
+| POST /api/messages/:id/stop | ferma la generazione | proprietario | — | stato `stopped` |
+| POST /api/messages/:id/regenerate | nuova versione dell'ultima risposta | proprietario | — | message_id |
+| GET /api/messages/:id/citations | elenco citazioni | chi vede la chat | — | usate[], anche_rilevanti[] |
+| PUT /api/research-prefs | salva giurisdizioni e fonti | utente | jurisdictions[], sources[], enabled | prefs |
+| POST /api/export | Word o PDF di un messaggio o della chat | chi vede la chat | scope, formato, note sì/no | file firmato |
+| PATCH /api/chats/:id | rinomina, archivia, sposta | proprietario | campi | chat |
+
+### F02 Playbook · F03/F04 Review
+
+| metodo path | fa | chi | input | output |
+| --- | --- | --- | --- | --- |
+| POST /api/playbooks | crea (con un Topic vuoto opzionale) | membro del team | nome, descrizione, area, tag | playbook |
+| PUT /api/playbooks/:id | salva l'intero albero Topic → Position → Rule in una transazione | proprietario | albero completo + `updated_at` letto | playbook, oppure 409 se cambiato altrove |
+| POST /api/rules/improve | riscrive una regola in forma verificabile | membro | testo | testo proposto (non salvato) |
+| POST /api/reviews | avvia una review | edit sul progetto | playbook_id, document_ids[] (tutti `ready`) | run (stato `pending`) |
+| GET /api/reviews/:id | esito completo | chi vede il progetto | — | run, topic_results, rule_results, citazioni |
+| POST /api/reviews/:id/export | esito in Word | chi vede il progetto | — | file firmato |
+
+### F05 Stesura
+
+| metodo path | fa | chi | input | output |
+| --- | --- | --- | --- | --- |
+| POST /api/drafts | nuova bozza (vuota, da .docx caricato, da file di progetto, da modello) | edit | origine | draft + versione `starting_point` |
+| POST /api/drafts/:id/lock | prende o rinnova il blocco di modifica (2 min) | edit | — | ok, oppure 423 con chi lo tiene |
+| PUT /api/drafts/:id | salvataggio (auto dopo 30 s o manuale) | chi tiene il blocco | contenuto ProseMirror, `base_version` | versione nuova, oppure 409 |
+| POST /api/drafts/:id/publish | rende la versione visibile a ricerca e chat | edit | numero versione | draft |
+| POST /api/drafts/:id/restore | ripristina (salvando prima la corrente) | edit | numero versione | versione nuova |
+| POST /api/drafts/:id/edit | modifica mirata dall'AI | edit | testo selezionato + intervallo, richiesta, modalità (modifica/suggerimento) | patch ProseMirror da applicare o rifiutare |
+| GET /api/drafts/:id/docx | scarica .docx | chi vede | — | file |
+
+### F07 File · F08 Condivisione · varie
+
+| metodo path | fa | chi | input | output |
+| --- | --- | --- | --- | --- |
+| POST /api/projects | crea pratica (+ cartelle di sistema) | membro del team | nome, area, tag | progetto |
+| POST /api/documents/upload-url | URL firmato per caricare | edit | nome, tipo, dimensione | url, document_id |
+| POST /api/documents/:id/complete | segnala upload finito, accoda elaborazione | edit | content_hash | documento `processing` |
+| GET /api/documents/:id/view | URL firmato + chunk per l'evidenziazione | chi vede | chunk_id? | url, pagina, offset |
+| POST /api/projects/:id/members | condivide il progetto | full | user/email, livello | membro |
+| POST /api/chats/:id/shares | condivide la chat (propone accesso al progetto se manca) | proprietario | user, livello, grant_project | share |
+| GET /api/search | ricerca globale Cmd+K | utente | q, tipo, progetto | risultati (solo ciò che RLS mostra) |
+| DELETE /api/account | elimina l'account e i suoi dati | utente | conferma | 202 (job) |
+
+**Webhook in:** Stripe (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`) con verifica firma e `stripe_events` per l'idempotenza; Inngest.
+**Webhook out:** nessuno in v1.
+
+**Job (Inngest):**
+
+| job | quando | cosa fa |
+| --- | --- | --- |
+| `document.process` | upload completato | estrae testo per pagina, OCR se serve, spezza in chunk (~800 token, sovrapposti), embedding, stato `ready`/`failed`; max 3 tentativi |
+| `chat.answer` | nuovo messaggio | recupera passaggi (ibrida: full-text `italian` + vettoriale), chiama Claude in streaming con i passaggi come documenti citabili e gli strumenti di ricerca pubblica; scrive delta su Realtime, poi testo, passi e citazioni; notifica se l'utente è uscito |
+| `review.run` | review avviata | un passo per Topic (in parallelo, max 4 per team): valuta ogni regola con output strutturato e citazioni; calcola il rischio del Topic in modo deterministico (sotto); notifica a fine run |
+| `chat.title` | primo messaggio | titolo breve con Haiku |
+| `draft.prune` | ogni notte 03:00 UTC | tiene le ultime 20 versioni + punto di partenza + fissate |
+| `account.delete` | richiesta utente | cancella file in Storage, poi le righe (cascade), poi l'utente auth |
+| `trial.expire` | ogni ora | passa i team con prova scaduta a sola lettura |
+
+**Rischio del Topic, calcolato in codice e non dall'AI** (così due run sullo stesso contratto non danno badge diversi a parità di esiti):
+- una regola della posizione non accettabile è `detected` → **alto**
+- tutte le regole della posizione di partenza `met` → **nessuno**
+- altrimenti tutte le regole di una posizione di fallback `met` → **medio**
+- nessun passaggio pertinente in nessun documento → **non trovato**
+- regole giudicabili assenti → **non verificabile**
+- altrimenti → **alto**
+
+## Le parti che fanno male
+
+- **Citazioni inventate:** l'AI cita solo ciò che le passiamo come documento citabile (API Citations) o ciò che ha restituito lo strumento di ricerca. Una citazione senza `chunk_id` o `url` non si salva (check nel database). Il testo senza citazione si mostra come "conoscenza generale".
+- **Accesso alle fonti pubbliche:** va verificato che i termini di normattiva.it e gazzettaufficiale.it consentano la lettura automatica tramite lo strumento di fetch; EUR-Lex ha un servizio ufficiale (Cellar SPARQL, webservice con registrazione). Se una fonte non lo consente, resta solo come link.
+- **Vigenza delle norme:** Normattiva espone il testo vigente a una data; salviamo `valid_from`/`valid_to` quando la fonte li dà, altrimenti nessuna etichetta "archiviata" (mai dedotta).
+- **Fusi orari:** tutto in UTC nel database; l'interfaccia mostra Europe/Rome; il cambio dell'ora non tocca nulla perché non ci sono appuntamenti.
+- **Idempotenza:** chiave sul messaggio; `stripe_events`; `content_hash` sui documenti; job Inngest con id di evento.
+- **Corse:** salvataggio playbook con controllo `updated_at` (409 + dialog "è cambiato altrove"); bozza con blocco a scadenza e `base_version`; review accettata solo su documenti `ready`.
+- **Limiti:** file 50 MB, 200 pagine per documento in v1; 20 documenti per review; rate limit su invio messaggi (30/min per utente), upload, login, inviti; tetto di spesa AI per team con avviso.
+- **Costi AI:** Review e Ragionamento approfondito sono le voci più care; caching dei prompt sul testo del contratto (stesso documento per tutti i Topic).
+- **Ricerca:** ibrida in Postgres, niente servizio esterno; HNSW su `embedding`, GIN su `tsv`.
+- **Editor .docx:** l'import con `mammoth` perde parte della formattazione e l'export la ricostruisce. Detto all'utente prima di aprire un file complesso. Revisioni (tracked changes) e commenti fedeli richiedono un editor .docx dedicato: decisione rimandata a v2 (valutare SuperDoc o ONLYOFFICE, attenzione alle licenze AGPL).
+- **Multi-tenancy:** ogni riga risale a un team tramite il progetto; RLS testata con un secondo utente.
+- **GDPR:** dati e modelli in UE dove possibile; DPA con Anthropic, Voyage, Supabase, Vercel, Resend, Stripe, Inngest; cancellazione account reale; nessun dato personale nei log; anonimizzazione documenti in v2.
+- **Email:** SPF/DKIM/DMARC sul dominio dell'utente prima di invitare colleghi.
+
+## Ordine di costruzione
+
+1. **Fetta verticale (brutta ma completa):** login → progetto di default → caricamento PDF → elaborazione → domanda in chat → risposta in streaming con citazioni al documento → apertura del passaggio evidenziato.
+   Schermate S01, S02, S05, S06, S08. Tabelle teams, profiles, team_members, projects, folders, documents, document_chunks, chats, messages, citations. Route chats, messages, documents/*. Job `document.process`, `chat.answer`.
+2. **Must-have per area:**
+   a. Ricerca pubblica: S07, `research_prefs`, strumenti web limitati ai domini ufficiali, avviso "risposta non fondata".
+   b. Review: S09–S12, tabelle playbook→rules e review_*, route playbooks/reviews, job `review.run`.
+   c. Stesura: S13–S15, drafts e draft_versions, editor TipTap, modifica mirata, versioni, download .docx.
+   d. Progetti e storico chat: S03, S04, archivia/rinomina, export Word/PDF (S16).
+3. **Should-have:** condivisione (S20) e project_members, ricerca globale (S19), modalità suggerimento nell'editor, numerazione legale, versioni archiviate, Review dalla chat, export dell'esito, Google/Microsoft login, notifiche.
+4. **Could-have:** Auto Mode, playbook costruito dalla chat, migliora regola, temi e modelli di stesura, modalità di ragionamento, chat temporanea, prossimi passi.
+5. **Correzioni dalla fase Entrepreneur:** da definire dopo l'analisi delle recensioni.
+6. **Pagamenti** (Stripe) prima del lancio, non prima: la prova gratuita non ne ha bisogno.
+
+Riepilogo: Next.js + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 28 tabelle · 29 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.
