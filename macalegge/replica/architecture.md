@@ -14,7 +14,7 @@ Nome scelto dallo studio il 2026-11-29: **Macalegge**. Il nome dell'originale no
 | file | Supabase Storage, bucket privato `documents`, URL firmati a scadenza breve | stessi permessi del database |
 | AI | API Claude: `claude-sonnet-5-5` (Standard), `claude-opus-5-5` (Ragionamento approfondito e Review), `claude-haiku-5-5` (Veloce, titoli chat) | API Citations nativa: le citazioni puntano a passaggi reali, non inventati |
 | embedding | Voyage `voyage-law-2` (1024 dimensioni) | addestrato su testi giuridici; usato solo per recuperare i passaggi |
-| ricerca su fonti pubbliche | strumenti `web_search` + `web_fetch` dell'API Claude con `allowed_domains` (normattiva.it, gazzettaufficiale.it, eur-lex.europa.eu, curia.europa.eu, italgiure.giustizia.it, giustizia-amministrativa.it, cortecostituzionale.it) | nessuno scraping nostro; fonti ufficiali; per EUR-Lex anche l'endpoint SPARQL pubblico di Cellar |
+| ricerca su fonti pubbliche | strumenti `web_search` + `web_fetch` dell'API Claude con `allowed_domains` (normattiva.it, gazzettaufficiale.it, eur-lex.europa.eu, curia.europa.eu, italgiure.giustizia.it, giustizia-amministrativa.it, cortecostituzionale.it, coni.it, figc.it) | nessuno scraping nostro; fonti ufficiali; per EUR-Lex anche l'endpoint SPARQL pubblico di Cellar |
 | giurisprudenza | indice proprio `case_decisions`: TAR e Consiglio di Stato da OpenGA (API CKAN, CC BY 4.0); Cassazione da SentenzeWeb, decisione per decisione | vedi la sezione "Giurisprudenza" |
 | job | Inngest | passi con retry, concorrenza per team, log dei fallimenti; risposte che continuano senza browser |
 | tempo reale | Supabase Realtime (canale per messaggio / review) | lo streaming arriva anche se l'utente cambia pagina e torna |
@@ -34,7 +34,7 @@ apps/mobile    Expo: chiama le API di apps/web, mai il database con la service r
 packages/shared  schemi Zod, tipi del database generati, calcolo del rischio Review, testi
 ```
 
-## Giurisprudenza: Cassazione, TAR, Consiglio di Stato, Corte costituzionale
+## Giurisprudenza: Cassazione, TAR, Consiglio di Stato, Corte costituzionale, giustizia sportiva
 
 Fonti verificate il 2026-11-29:
 
@@ -44,6 +44,10 @@ Fonti verificate il 2026-11-29:
 | Portale giustizia-amministrativa.it | testo integrale dei provvedimenti | pagina della singola decisione | **da verificare**: termini per la lettura automatica |
 | SentenzeWeb (Corte di Cassazione) | testo integrale delle sentenze civili e penali degli ultimi 5 anni | gratuito, senza registrazione; nessuna API ufficiale | **da verificare**: termini per la lettura automatica |
 | Corte costituzionale (dati.cortecostituzionale.it) | **testo integrale** di tutte le pronunce dal 1956 (circa 18–20.000) e archivio delle massime | download ufficiale in XML, CSV, JSON | CC BY-SA 3.0: citare la fonte; i dati modificati che ridistribuiamo vanno con la stessa licenza |
+| CONI – Collegio di Garanzia dello Sport (coni.it) | testo integrale delle decisioni in PDF, una pagina d'elenco per anno con data, numero e R.G. (83 decisioni al 26 ottobre 2026) | pagine ufficiali, nessuna API | **da verificare**: note legali di coni.it per la lettura automatica |
+| FIGC – Corte Federale d'Appello, Tribunale Federale Nazionale (figc.it) | decisioni in PDF e Comunicati Ufficiali | pagine ufficiali per organo; l'indirizzo "RSS" pubblicato restituisce una pagina web, non un feed (verificato il 2026-11-29) | **da verificare**: note legali di figc.it |
+| Altre federazioni sportive | decisioni e comunicati sui rispettivi siti | una configurazione per federazione (URL dell'elenco e regola di lettura) | da verificare federazione per federazione |
+| Codici di giustizia sportiva (CONI e federazioni) | testi normativi | pagine e PDF ufficiali | come sopra |
 | ItalgiureWeb completo (massime, archivio storico) | massime ufficiali e archivio | in abbonamento | **fuori perimetro**: contenuto a pagamento |
 
 Come funziona:
@@ -51,8 +55,9 @@ Come funziona:
 2. **In chat:** con la fonte "Giurisprudenza amministrativa" attiva, l'AI cerca prima nell'indice (es. "annullamento aggiudicazione appalto TAR Lombardia 2025"), poi legge **solo le 3–5 decisioni scelte**, una alla volta, dalla pagina ufficiale con `web_fetch`. Il testo letto si salva in `full_text` per non rileggerlo.
 3. **Cassazione:** nessun indice scaricato in blocco. L'AI cerca con `web_search` limitato a `italgiure.giustizia.it` e legge le singole sentenze trovate. Se l'utente cita un numero ("Cass. civ. n. 12345/2024"), si cerca quella sentenza.
 4. **Corte costituzionale:** il job `caselaw.sync` importa tutto l'archivio (pronunce e massime) e poi gli aggiornamenti; testo integrale già in `full_text`, massime in `case_headnotes`. È l'unica fonte di giurisprudenza ricercabile per intero nel nostro database, senza letture verso siti esterni.
-5. **Citazione:** pill "Cassazione civile, Sez. Lavoro, n. …/2025", "TAR Toscana, Sez. III, n. …/2026" o "Corte cost., sent. n. …/2025", con il passaggio citato e il link alla pagina ufficiale. Se il testo non è stato letto, la citazione mostra solo i dati OpenGA e dice "testo integrale non letto".
-6. **Limiti di cortesia:** al massimo 5 decisioni lette per risposta, una richiesta alla volta verso ciascun sito, cache di 30 giorni. Mai download in blocco dei testi.
+5. **Giustizia sportiva:** il job `sportlaw.sync` legge una volta a settimana la pagina d'elenco dell'anno del Collegio di Garanzia e le pagine degli organi FIGC; aggiunge a `case_decisions` solo le decisioni nuove (data, numero, R.G., organo, link al PDF). Il testo integrale si scarica solo quando una decisione è pertinente a una domanda, poi resta in cache. Le cause contro i provvedimenti sportivi davanti al TAR Lazio (legge 280/2003) sono già nell'indice OpenGA. Siti privati che raccolgono decisioni sportive: esclusi, non sono fonti ufficiali.
+6. **Citazione:** pill "Cassazione civile, Sez. Lavoro, n. …/2025", "TAR Toscana, Sez. III, n. …/2026" "Corte cost., sent. n. …/2025" o "Coll. Garanzia Sport, dec. n. …/2026", con il passaggio citato e il link alla pagina ufficiale. Se il testo non è stato letto, la citazione mostra solo i dati OpenGA e dice "testo integrale non letto".
+7. **Limiti di cortesia:** al massimo 5 decisioni lette per risposta, una richiesta alla volta verso ciascun sito, cache di 30 giorni. Mai download in blocco dei testi.
 
 Prima di attivarle in produzione: chiedere conferma scritta (o leggere le note legali) a Cassazione/CED e Giustizia amministrativa sull'uso automatico del testo integrale. Se non è consentito, la fonte resta in modalità "solo link": l'AI indica le decisioni pertinenti dall'indice e l'avvocato le apre lui.
 
@@ -166,6 +171,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 | `draft.prune` | ogni notte 03:00 UTC | tiene le ultime 20 versioni + punto di partenza + fissate |
 | `account.delete` | richiesta utente | cancella file in Storage, poi le righe (cascade), poi l'utente auth |
 | `caselaw.sync` | il 3 di ogni mese, 02:00 UTC | scarica i dataset OpenGA (TAR, Consiglio di Stato, CGARS) e l'open data della Corte costituzionale (pronunce e massime), inserisce o aggiorna `case_decisions` per chiave unica, calcola gli embedding solo delle righe nuove |
+| `sportlaw.sync` | ogni lunedì, 03:00 UTC | legge le pagine d'elenco del Collegio di Garanzia (anno corrente) e degli organi FIGC configurati; aggiunge le decisioni nuove; non scarica i PDF |
 | `notify.push` | dopo `chat.answer`, `review.run`, condivisione | invia la push ai dispositivi dell'utente; elimina i token che Expo dà come non validi |
 
 **Rischio del Topic, calcolato in codice e non dall'AI** (così due run sullo stesso contratto non danno badge diversi a parità di esiti):
@@ -197,7 +203,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 1. **Fetta verticale (brutta ma completa):** login → progetto di default → caricamento PDF → elaborazione → domanda in chat → risposta in streaming con citazioni al documento → apertura del passaggio evidenziato.
    Schermate S01, S02, S05, S06, S08. Tabelle teams, profiles, team_members, projects, folders, documents, document_chunks, chats, messages, citations. Route chats, messages, documents/*. Job `document.process`, `chat.answer`.
 2. **Must-have per area:**
-   a. Ricerca pubblica: S07, `research_prefs`, strumenti web limitati ai domini ufficiali, avviso "risposta non fondata". Poi giurisprudenza: `case_decisions`, job `caselaw.sync`, fonti "Cassazione", "Giurisprudenza amministrativa" e "Corte costituzionale" nel pannello Ricerca.
+   a. Ricerca pubblica: S07, `research_prefs`, strumenti web limitati ai domini ufficiali, avviso "risposta non fondata". Poi giurisprudenza: `case_decisions`, job `caselaw.sync`, fonti "Cassazione", "Giurisprudenza amministrativa", "Corte costituzionale" e "Giustizia sportiva" nel pannello Ricerca.
    b. Review: S09–S12, tabelle playbook→rules e review_*, route playbooks/reviews, job `review.run`.
    c. Stesura: S13–S15, drafts e draft_versions, editor TipTap, modifica mirata, versioni, download .docx.
    d. Progetti e storico chat: S03, S04, archivia/rinomina, export Word/PDF (S16).
@@ -208,3 +214,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 6. **Inviti e ruoli:** pagina Impostazioni › Studio per invitare, revocare e cambiare ruolo (solo titolare e amministratori).
 
 Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 30 tabelle · 33 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.
+
+## Rete dell'ambiente di sviluppo
+
+Ambiente cloud personale "macalegge" (creato il 2026-11-29): rete limitata ai registri dei pacchetti e a openga.giustizia-amministrativa.it, www.giustizia-amministrativa.it, dati.cortecostituzionale.it, www.cortecostituzionale.it, www.coni.it, www.figc.it, www.normattiva.it, www.gazzettaufficiale.it, eur-lex.europa.eu, publications.europa.eu, www.italgiure.giustizia.it. Verificati raggiungibili il 2026-11-29 tutti tranne Italgiure (connessione chiusa durante lo scambio: da riprovare).

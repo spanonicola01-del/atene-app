@@ -16,7 +16,8 @@ create type msg_role         as enum ('user', 'assistant');
 create type msg_mode         as enum ('standard', 'deep', 'fast');
 create type msg_status       as enum ('queued', 'streaming', 'done', 'failed', 'stopped');
 create type source_kind      as enum ('document', 'public_law', 'eu_law', 'case_law', 'web', 'review');
-create type court_kind       as enum ('cassazione_civile', 'cassazione_penale', 'tar', 'consiglio_di_stato', 'cgars', 'corte_costituzionale');
+create type court_kind       as enum ('cassazione_civile', 'cassazione_penale', 'tar', 'consiglio_di_stato', 'cgars', 'corte_costituzionale',
+                                      'coni_collegio_garanzia', 'giustizia_federale');  -- giustizia_federale: organi delle federazioni (seat = "FIGC – Corte Federale d'Appello")
 create type topic_mode       as enum ('rules', 'auto');
 create type position_kind    as enum ('starting', 'fallback', 'not_acceptable');
 create type run_status       as enum ('pending', 'running', 'done', 'failed');
@@ -231,7 +232,7 @@ create table research_prefs (                 -- persiste tra chat e progetti
   user_id     uuid primary key references profiles(id) on delete cascade,
   enabled     boolean not null default false,
   jurisdictions text[] not null default '{IT,EU}',
-  sources     text[] not null default '{normattiva,eurlex,cassazione,giustizia_amministrativa,corte_costituzionale}',
+  sources     text[] not null default '{normattiva,eurlex,cassazione,giustizia_amministrativa,corte_costituzionale,giustizia_sportiva}',
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
