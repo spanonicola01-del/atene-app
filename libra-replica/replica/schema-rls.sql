@@ -24,8 +24,7 @@ $$;
 alter table teams enable row level security;
 alter table profiles enable row level security;
 alter table team_members enable row level security;
-alter table subscriptions enable row level security;
-alter table stripe_events enable row level security;       -- nessuna policy: solo service role
+alter table invitations enable row level security;
 alter table projects enable row level security;
 alter table project_members enable row level security;
 alter table folders enable row level security;
@@ -62,7 +61,12 @@ create policy own_devices on device_tokens for all using (user_id = auth.uid()) 
 create policy own_notif   on notifications for select using (user_id = auth.uid());
 create policy team_read   on teams for select using (is_team_member(id));
 create policy team_members_read on team_members for select using (is_team_member(team_id));
-create policy sub_read    on subscriptions for select using (is_team_member(team_id));
+create or replace function is_team_admin(t uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from team_members where team_id = t and user_id = auth.uid() and role in ('owner','admin'))
+$$;
+create policy inv_admin on invitations for all using (is_team_admin(team_id))
+  with check (is_team_admin(team_id) and invited_by = auth.uid());
 
 create policy project_read  on projects for select using (project_level(id) is not null);
 create policy project_ins   on projects for insert with check (owner_id = auth.uid() and is_team_member(team_id));

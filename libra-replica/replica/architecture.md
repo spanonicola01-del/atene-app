@@ -1,5 +1,7 @@
 # Architettura: nome provvisorio "Lex" (rifacimento delle funzioni base di Libra)
 
+**Uso:** interno, per un solo studio. Si entra solo su invito con un link via email. Niente registrazione pubblica, prova gratuita o pagamenti.
+
 Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnaposto, mai il nome dell'originale.
 
 ## Stack
@@ -8,7 +10,7 @@ Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnapost
 | --- | --- | --- |
 | web | Next.js 16 (App Router) + TypeScript + Tailwind 3 + componenti Radix | un solo codice per pagine e API; componenti accessibili già pronti; la 16 perché la 15.5 portava una versione di PostCSS con una vulnerabilità alta |
 | database | Postgres su Supabase, regione UE (Francoforte), con `pgvector` | un solo database per dati, ricerca testuale (`italian`) e vettoriale; GDPR |
-| auth | Supabase Auth (email + magic link, Google, Microsoft) | cookie http-only, RLS legata a `auth.uid()` |
+| auth | Supabase Auth, **solo link via email** (niente password), registrazione pubblica disattivata: si entra su invito | cookie http-only, RLS legata a `auth.uid()`; un amministratore invita i colleghi |
 | file | Supabase Storage, bucket privato `documents`, URL firmati a scadenza breve | stessi permessi del database |
 | AI | API Claude: `claude-sonnet-5-5` (Standard), `claude-opus-5-5` (Ragionamento approfondito e Review), `claude-haiku-5-5` (Veloce, titoli chat) | API Citations nativa: le citazioni puntano a passaggi reali, non inventati |
 | embedding | Voyage `voyage-law-2` (1024 dimensioni) | addestrato su testi giuridici; usato solo per recuperare i passaggi |
@@ -18,7 +20,6 @@ Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnapost
 | tempo reale | Supabase Realtime (canale per messaggio / review) | lo streaming arriva anche se l'utente cambia pagina e torna |
 | editor | TipTap (ProseMirror) + import `.docx` con `mammoth`, export con `docx` | v1 con formattazione base; revisioni e commenti in v2 (vedi sotto) |
 | estrazione PDF | `unpdf` (pdf.js) per testo con pagina; PDF scansionati: lettura PDF nativa di Claude come OCR | pagina e offset servono per evidenziare il passaggio citato |
-| pagamenti | Stripe Checkout + Customer Portal + Billing (modalità test fino al deploy) | niente moduli carta nostri |
 | email | Resend dal dominio dell'utente | conferme, inviti, "review completata" |
 | hosting | Vercel, regione `fra1` | anteprime per ogni PR; vicino al database |
 | mobile | Expo (React Native) + TypeScript + Expo Router, build con EAS | una sola app per Android e iOS; stesso linguaggio e stessi tipi del web |
@@ -63,7 +64,7 @@ Il telefono serve per lavorare fuori dallo studio: chiedere, leggere, controllar
 
 | schermata mobile | dal web | cosa fa sul telefono |
 | --- | --- | --- |
-| M01 Accesso | S01 | email + magic link, Google, Apple (obbligatorio su iOS se c'è un login social) |
+| M01 Accesso | S01 | link via email (stesso flusso del web); senza login social non serve "Accedi con Apple" |
 | M02 Progetti | S03/S04 | elenco pratiche, cerca, stella, cambia progetto attivo |
 | M03 Chat | S02 | domanda con allegati, Ricerca on/off e fonti, risposta in streaming, citazioni |
 | M04 Fonte citata | S06/S08 | elenco citazioni; apre il passaggio evidenziato (PDF) o la fonte pubblica |
@@ -79,12 +80,12 @@ Regole tecniche:
 - **Streaming:** come sul web, Supabase Realtime sul canale del messaggio; se l'app va in background la risposta continua nel job e arriva una push.
 - **Caricamento:** URL firmato dalla stessa route del web; upload ripreso se cade la rete; limite 50 MB.
 - **Offline:** non in v1. Messaggio chiaro "Sei offline" e invio bloccato.
-- **Pagamenti:** nessun acquisto dentro l'app. L'abbonamento si gestisce dal web; l'app mostra solo lo stato. Va riletta la guideline Apple 3.1.3 ("multiplatform services") prima della pubblicazione.
-- **Store:** l'utente crea gli account Apple Developer e Google Play; privacy labels e data safety elencano Anthropic, Voyage, Supabase, Sentry.
+- **Distribuzione solo allo studio, non sugli store pubblici:** iOS come app privata ("custom app" tramite Apple Business Manager) o TestFlight; Android come app privata su Google Play gestito o test interno. Gli account Apple Developer e Google Play li crea lo studio.
+- **Pagamenti:** nessuno, l'app è interna.
 
 ## Schema
 
-Tabelle: 31 (incluse `device_tokens` per le push, `case_decisions` e `case_headnotes` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
+Tabelle: 30 (incluse `invitations` per gli inviti, `device_tokens` per le push, `case_decisions` e `case_headnotes` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
 
 Scelte che contano:
 - `review_runs.playbook_snapshot`: l'esito di una review resta uguale anche se il playbook cambia dopo.
@@ -146,10 +147,12 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 | POST /api/chats/:id/shares | condivide la chat (propone accesso al progetto se manca) | proprietario | user, livello, grant_project | share |
 | GET /api/search | ricerca globale Cmd+K | utente | q, tipo, progetto | risultati (solo ciò che RLS mostra) |
 | DELETE /api/account | elimina l'account e i suoi dati | utente | conferma | 202 (job) |
+| POST /api/invitations | invita un collega (email + ruolo); manda il link d'accesso | titolare o amministratore | email, ruolo | invito |
+| DELETE /api/invitations/:id | revoca un invito non ancora accettato | titolare o amministratore | — | ok |
 | POST /api/devices | registra il token push del telefono | utente | expo_push_token, piattaforma | ok |
 | DELETE /api/devices/:token | rimuove il token (uscita) | utente | — | ok |
 
-**Webhook in:** Stripe (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`) con verifica firma e `stripe_events` per l'idempotenza; Inngest.
+**Webhook in:** solo Inngest. Niente pagamenti: l'app è per uso interno di un solo studio.
 **Webhook out:** nessuno in v1.
 
 **Job (Inngest):**
@@ -162,7 +165,6 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 | `chat.title` | primo messaggio | titolo breve con Haiku |
 | `draft.prune` | ogni notte 03:00 UTC | tiene le ultime 20 versioni + punto di partenza + fissate |
 | `account.delete` | richiesta utente | cancella file in Storage, poi le righe (cascade), poi l'utente auth |
-| `trial.expire` | ogni ora | passa i team con prova scaduta a sola lettura |
 | `caselaw.sync` | il 3 di ogni mese, 02:00 UTC | scarica i dataset OpenGA (TAR, Consiglio di Stato, CGARS) e l'open data della Corte costituzionale (pronunce e massime), inserisce o aggiorna `case_decisions` per chiave unica, calcola gli embedding solo delle righe nuove |
 | `notify.push` | dopo `chat.answer`, `review.run`, condivisione | invia la push ai dispositivi dell'utente; elimina i token che Expo dà come non validi |
 
@@ -180,14 +182,14 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 - **Accesso alle fonti pubbliche:** va verificato che i termini di normattiva.it e gazzettaufficiale.it consentano la lettura automatica tramite lo strumento di fetch; EUR-Lex ha un servizio ufficiale (Cellar SPARQL, webservice con registrazione). Se una fonte non lo consente, resta solo come link.
 - **Vigenza delle norme:** Normattiva espone il testo vigente a una data; salviamo `valid_from`/`valid_to` quando la fonte li dà, altrimenti nessuna etichetta "archiviata" (mai dedotta).
 - **Fusi orari:** tutto in UTC nel database; l'interfaccia mostra Europe/Rome; il cambio dell'ora non tocca nulla perché non ci sono appuntamenti.
-- **Idempotenza:** chiave sul messaggio; `stripe_events`; `content_hash` sui documenti; job Inngest con id di evento.
+- **Idempotenza:** chiave sul messaggio; `content_hash` sui documenti; job Inngest con id di evento.
 - **Corse:** salvataggio playbook con controllo `updated_at` (409 + dialog "è cambiato altrove"); bozza con blocco a scadenza e `base_version`; review accettata solo su documenti `ready`.
 - **Limiti:** file 50 MB, 200 pagine per documento in v1; 20 documenti per review; rate limit su invio messaggi (30/min per utente), upload, login, inviti; tetto di spesa AI per team con avviso.
 - **Costi AI:** Review e Ragionamento approfondito sono le voci più care; caching dei prompt sul testo del contratto (stesso documento per tutti i Topic).
 - **Ricerca:** ibrida in Postgres, niente servizio esterno; HNSW su `embedding`, GIN su `tsv`.
 - **Editor .docx:** l'import con `mammoth` perde parte della formattazione e l'export la ricostruisce. Detto all'utente prima di aprire un file complesso. Revisioni (tracked changes) e commenti fedeli richiedono un editor .docx dedicato: decisione rimandata a v2 (valutare SuperDoc o ONLYOFFICE, attenzione alle licenze AGPL).
 - **Multi-tenancy:** ogni riga risale a un team tramite il progetto; RLS testata con un secondo utente.
-- **GDPR:** dati e modelli in UE dove possibile; DPA con Anthropic, Voyage, Supabase, Vercel, Resend, Stripe, Inngest; cancellazione account reale; nessun dato personale nei log; anonimizzazione documenti in v2.
+- **GDPR:** dati e modelli in UE dove possibile; DPA con Anthropic, Voyage, Supabase, Vercel, Resend, Inngest; cancellazione account reale; nessun dato personale nei log; anonimizzazione documenti in v2.
 - **Email:** SPF/DKIM/DMARC sul dominio dell'utente prima di invitare colleghi.
 
 ## Ordine di costruzione
@@ -200,9 +202,9 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
    c. Stesura: S13–S15, drafts e draft_versions, editor TipTap, modifica mirata, versioni, download .docx.
    d. Progetti e storico chat: S03, S04, archivia/rinomina, export Word/PDF (S16).
    e. **App mobile v1:** M01–M05 (accesso, progetti, chat con citazioni, carica e scansiona), poi M06–M08. Si appoggia alle stesse API: si parte quando la fetta verticale del web funziona. Build interne con EAS (TestFlight e Play internal testing).
-3. **Should-have:** condivisione (S20) e project_members, ricerca globale (S19), modalità suggerimento nell'editor, numerazione legale, versioni archiviate, Review dalla chat, export dell'esito, Google/Microsoft login, notifiche.
+3. **Should-have:** condivisione (S20) e project_members, ricerca globale (S19), modalità suggerimento nell'editor, numerazione legale, versioni archiviate, Review dalla chat, export dell'esito, notifiche.
 4. **Could-have:** Auto Mode, playbook costruito dalla chat, migliora regola, temi e modelli di stesura, modalità di ragionamento, chat temporanea, prossimi passi.
 5. **Correzioni dalla fase Entrepreneur:** da definire dopo l'analisi delle recensioni.
-6. **Pagamenti** (Stripe) prima del lancio, non prima: la prova gratuita non ne ha bisogno.
+6. **Inviti e ruoli:** pagina Impostazioni › Studio per invitare, revocare e cambiare ruolo (solo titolare e amministratori).
 
-Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 31 tabelle · 31 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.
+Riepilogo: Next.js (web) + Expo (Android e iOS) + Supabase (UE) + Claude con citazioni + Inngest su Vercel · 30 tabelle · 33 route · rischi principali: fonti pubbliche italiane, fedeltà .docx, affidabilità della Review.

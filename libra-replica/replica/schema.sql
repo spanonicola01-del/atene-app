@@ -7,7 +7,6 @@ create extension if not exists vector;
 create extension if not exists btree_gist;
 
 -- ---------------------------------------------------------------- enums
-create type plan_tier        as enum ('trial', 'starter', 'professional', 'team');
 create type team_role        as enum ('owner', 'admin', 'member');
 create type access_level     as enum ('view', 'edit', 'full');
 create type visibility       as enum ('private', 'team');
@@ -30,12 +29,10 @@ create or replace function touch_updated_at() returns trigger language plpgsql a
 begin new.updated_at := now(); return new; end $$;
 
 -- ---------------------------------------------------------------- studio e utenti
+-- Uso interno di un solo studio: una riga in `teams`, si entra solo su invito.
 create table teams (
   id          uuid primary key default gen_random_uuid(),
   name        text not null check (length(name) between 1 and 120),
-  plan        plan_tier not null default 'trial',
-  trial_ends_at timestamptz,
-  stripe_customer_id text unique,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
@@ -61,24 +58,21 @@ create table team_members (
 );
 create index on team_members (user_id);
 
-create table subscriptions (                  -- aggiornata solo dai webhook Stripe
+create table invitations (                    -- registrazione pubblica disattivata: si entra solo da qui
   id          uuid primary key default gen_random_uuid(),
-  team_id     uuid not null unique references teams(id) on delete cascade,
-  stripe_subscription_id text unique,
-  status      text not null check (status in ('trialing','active','past_due','canceled','incomplete')),
-  seats       int not null default 1 check (seats > 0),
-  current_period_end timestamptz,
+  team_id     uuid not null references teams(id) on delete cascade,
+  email       text not null check (email = lower(email) and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  role        team_role not null default 'member',
+  invited_by  uuid not null references profiles(id) on delete restrict,
+  expires_at  timestamptz not null default now() + interval '7 days',
+  accepted_at timestamptz,
+  revoked_at  timestamptz,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
-
-create table stripe_events (                  -- idempotenza webhook
-  id          text primary key,               -- event.id di Stripe
-  type        text not null,
-  processed_at timestamptz not null default now(),
-  created_at  timestamptz not null default now(),
-  updated_at  timestamptz not null default now()
-);
+-- un solo invito aperto per email
+create unique index invitations_one_open on invitations (team_id, email) where accepted_at is null and revoked_at is null;
+create index on invitations (invited_by);
 
 -- ---------------------------------------------------------------- progetti (pratiche)
 create table projects (
