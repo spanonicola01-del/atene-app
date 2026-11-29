@@ -6,7 +6,7 @@ Il nome definitivo arriva nella fase Brand. Fino ad allora: `Lex` come segnapost
 
 | strato | scelta | perché |
 | --- | --- | --- |
-| web | Next.js 15 (App Router) + TypeScript + Tailwind + shadcn/ui (Radix) | un solo codice per pagine e API; componenti accessibili già pronti |
+| web | Next.js 16 (App Router) + TypeScript + Tailwind 3 + componenti Radix | un solo codice per pagine e API; componenti accessibili già pronti; la 16 perché la 15.5 portava una versione di PostCSS con una vulnerabilità alta |
 | database | Postgres su Supabase, regione UE (Francoforte), con `pgvector` | un solo database per dati, ricerca testuale (`italian`) e vettoriale; GDPR |
 | auth | Supabase Auth (email + magic link, Google, Microsoft) | cookie http-only, RLS legata a `auth.uid()` |
 | file | Supabase Storage, bucket privato `documents`, URL firmati a scadenza breve | stessi permessi del database |

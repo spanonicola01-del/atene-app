@@ -3,13 +3,13 @@ Registrazione e accesso con email,account,must,yes,no,
 Accesso con Google o Microsoft,account,should,yes,no,
 Progetti: crea rinomina archivia,progetti,must,yes,no,
 Cambio progetto dal pannello laterale,progetti,must,yes,no,
-Home con elenco progetti filtri e stella,progetti,should,yes,no,
-Caricamento documenti nel progetto,file,must,yes,no,PDF DOCX XLSX
-Elaborazione asincrona con stato in elaborazione/pronto/errore,file,must,yes,no,
+Home con elenco progetti filtri e stella,progetti,should,yes,partial,solo elenco; niente filtri né stella
+Caricamento documenti nel progetto,file,must,yes,partial,PDF e TXT; DOCX e XLSX no
+Elaborazione asincrona con stato in elaborazione/pronto/errore,file,must,yes,partial,"stati e aggiornamento automatico sì; gira nel processo web, non ancora in un job"
 Cartelle e cartelle di sistema (Review Bozze Chat uploads),file,should,yes,no,
-Visualizzatore documento con passaggio evidenziato,file,must,yes,no,
+Visualizzatore documento con passaggio evidenziato,file,must,yes,partial,vista testo per pagina con evidenziazione esatta; non ancora l'impaginazione del PDF
 Copia anonimizzata di un documento,file,could,yes,no,
-Chat con allegati,chat,must,yes,no,
+Chat con allegati,chat,must,yes,partial,risponde sui documenti pronti del progetto; niente allegati per singolo messaggio; risposta estrattiva senza AI
 Menzione @ di documenti progetti e playbook,chat,should,yes,no,
 Risposte in streaming che continuano in background con notifica,chat,should,yes,no,
 Modalità Standard / Ragionamento approfondito / Veloce,chat,could,yes,no,
@@ -21,11 +21,11 @@ Modalità Ricerca con scelta di giurisdizioni e fonti,ricerca,must,yes,no,solo f
 Fonti pubbliche italiane (Normattiva Gazzetta Ufficiale),ricerca,must,no,no,al posto di One LEGALE; accesso da verificare
 EUR-Lex (giurisprudenza e normativa UE),ricerca,must,yes,no,
 Ricerca web con avviso fonte non verificata,ricerca,should,yes,no,
-Citazioni numerate con hover sul passaggio,citazioni,must,yes,no,
-Elenco citazioni (usate e anche rilevanti),citazioni,must,yes,no,
-Avviso quando la risposta non è fondata su fonti,citazioni,must,yes,no,
+Citazioni numerate con hover sul passaggio,citazioni,must,yes,yes,anteprima al passaggio del mouse e al focus; clic apre il passaggio
+Elenco citazioni (usate e anche rilevanti),citazioni,must,yes,yes,
+Avviso quando la risposta non è fondata su fonti,citazioni,must,yes,yes,
 Versioni archiviate con date di vigenza,citazioni,should,yes,no,
-Traccia dei passi di ricerca sopra la risposta,citazioni,should,yes,no,
+Traccia dei passi di ricerca sopra la risposta,citazioni,should,yes,partial,elenco semplice dei passi; nessuna durata
 Copia con note a piè di pagina o testo semplice,citazioni,should,yes,no,
 Export di risposta o chat in Word e PDF,chat,must,yes,no,
 Playbook: Topic Posizioni Regole,review,must,yes,no,

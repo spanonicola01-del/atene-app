@@ -1,0 +1,44 @@
+// Elaborazione di un documento caricato: testo per pagina -> passaggi citabili.
+// In produzione gira nel job `document.process` (Inngest); qui viene chiamata dopo l'upload.
+import { chunkPages, type PageText } from "@lex/shared";
+import { getDocument, readDocumentBytes, saveExtraction, setDocumentStatus } from "./store";
+
+export const ACCEPTED = {
+  "application/pdf": "PDF",
+  "text/plain": "TXT",
+} as const;
+export const MAX_BYTES = 50 * 1024 * 1024;
+export const MAX_PAGES = 200;
+
+export async function extractPages(bytes: Buffer, mime: string): Promise<PageText[]> {
+  if (mime === "text/plain") {
+    // Testo semplice: le pagine sono separate dal carattere di avanzamento pagina, se c'è.
+    return bytes.toString("utf8").split("\f").map((text, i) => ({ page: i + 1, text }));
+  }
+  if (mime === "application/pdf") {
+    const { getDocumentProxy, extractText } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    const { text } = await extractText(pdf, { mergePages: false });
+    return (text as string[]).map((t, i) => ({ page: i + 1, text: t }));
+  }
+  throw new Error("Formato non supportato");
+}
+
+export async function processDocument(id: string): Promise<void> {
+  const doc = getDocument(id);
+  if (!doc) return;
+  setDocumentStatus(id, "processing");
+  try {
+    const pages = await extractPages(readDocumentBytes(doc), doc.mime_type);
+    if (pages.length > MAX_PAGES) throw new Error(`Il documento ha ${pages.length} pagine: il limite è ${MAX_PAGES}.`);
+    if (!pages.some((p) => p.text.trim())) {
+      // Probabile scansione: l'OCR arriva con il job vero (lettura PDF di Claude).
+      throw new Error("Nessun testo leggibile: sembra una scansione. Il riconoscimento del testo non è ancora disponibile.");
+    }
+    const chunks = chunkPages(pages).map((c) => ({ ordinal: c.ordinal, page: c.page, char_start: c.start, char_end: c.end, text: c.text }));
+    saveExtraction(id, pages, chunks);
+    setDocumentStatus(id, "ready", { page_count: pages.length, error: null });
+  } catch (e) {
+    setDocumentStatus(id, "failed", { error: e instanceof Error ? e.message : "Elaborazione non riuscita" });
+  }
+}

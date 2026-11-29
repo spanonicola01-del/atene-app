@@ -1,5 +1,5 @@
 // Generato da scripts/build-tokens.py: non modificare a mano.
-// Spacing: la scala 0-10 sostituisce quella di Tailwind (p-4 = 16px, p-7 = 32px).
+// Spacing: resta la scala di Tailwind (multipli di 4 px, p-4 = 16px), coerente con tokens.space.
 module.exports = {
   "theme": {
     "colors": {
@@ -88,19 +88,6 @@ module.exports = {
           "fontWeight": "700"
         }
       ]
-    },
-    "spacing": {
-      "0": "0px",
-      "1": "4px",
-      "2": "8px",
-      "3": "12px",
-      "4": "16px",
-      "5": "20px",
-      "6": "24px",
-      "7": "32px",
-      "8": "40px",
-      "9": "48px",
-      "10": "64px"
     },
     "borderRadius": {
       "sm": "var(--radius-sm)",

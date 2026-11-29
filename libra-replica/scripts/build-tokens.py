@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT / "replica" / "design"
 CONTRAST = ROOT / ".replica-pack" / "replica-design" / "contrast.py"
+SHARED = ROOT / "packages" / "shared" / "src" / "design"
 
 
 def load():
@@ -95,7 +96,6 @@ def build_tailwind(t):
             "colors": {"transparent": "transparent", "current": "currentColor", **colors},
             "fontFamily": {k: [f"var(--font-{k})"] for k in t["font"]},
             "fontSize": font_size,
-            "spacing": {str(i): f"{v}px" for i, v in enumerate(t["space"])},
             "borderRadius": {**{k: f"var(--radius-{k})" for k in t["radius"]}, "none": "0"},
             "boxShadow": {**{k: f"var(--shadow-{k})" for k in t["shadow"]}, "none": "none"},
             "screens": {k: f"{v}px" for k, v in t["layout"]["breakpoints"].items()},
@@ -109,7 +109,7 @@ def build_tailwind(t):
         }
     }
     return ("// Generato da scripts/build-tokens.py: non modificare a mano.\n"
-            "// Spacing: la scala 0-10 sostituisce quella di Tailwind (p-4 = 16px, p-7 = 32px).\n"
+            "// Spacing: resta la scala di Tailwind (multipli di 4 px, p-4 = 16px), coerente con tokens.space.\n"
             f"module.exports = {json.dumps(cfg, indent=2, ensure_ascii=False)};\n")
 
 
@@ -132,10 +132,12 @@ def main():
     t = load()
     assert set(t["color"]) == set(t["color-dark"]), "chiaro e scuro devono avere gli stessi ruoli"
     if "--check" not in sys.argv:
-        (DESIGN / "tokens.css").write_text(build_css(t))
-        (DESIGN / "tailwind.preset.js").write_text(build_tailwind(t))
-        (DESIGN / "tokens.ts").write_text(build_ts(t))
-        print("scritti: tokens.css, tailwind.preset.js, tokens.ts")
+        outputs = {"tokens.css": build_css(t), "tailwind.preset.js": build_tailwind(t), "tokens.ts": build_ts(t)}
+        for folder in (DESIGN, SHARED):
+            folder.mkdir(parents=True, exist_ok=True)
+            for name, text in outputs.items():
+                (folder / name).write_text(text)
+        print("scritti: tokens.css, tailwind.preset.js, tokens.ts in replica/design e packages/shared/src/design")
     sys.exit(0 if check(t) else 1)
 
 
