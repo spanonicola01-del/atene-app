@@ -1,0 +1,131 @@
+/* Generato da scripts/build-tokens.py: non modificare a mano. */
+:root {
+  --color-bg: #ffffff;
+  --color-surface: #f6f7f9;
+  --color-surface-2: #eceff3;
+  --color-border: #e1e5ea;
+  --color-border-input: #7b8490;
+  --color-text: #15191e;
+  --color-text-muted: #59626e;
+  --color-accent: #3a4a5e;
+  --color-accent-hover: #2c3a4b;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #e7ecf2;
+  --color-focus: #2a64d6;
+  --color-danger: #b42318;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #fdecea;
+  --color-warning: #985407;
+  --color-warning-soft: #fcf1df;
+  --color-success: #1b6b40;
+  --color-success-soft: #e5f3ea;
+  --color-highlight: #fff0a3;
+  --color-overlay: #0b0e12;
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 12px;
+  --leading-xs: 16px;
+  --weight-xs: 500;
+  --text-sm: 14px;
+  --leading-sm: 20px;
+  --weight-sm: 400;
+  --text-base: 16px;
+  --leading-base: 24px;
+  --weight-base: 400;
+  --text-reading: 17px;
+  --leading-reading: 28px;
+  --weight-reading: 400;
+  --text-lg: 20px;
+  --leading-lg: 28px;
+  --weight-lg: 600;
+  --text-xl: 26px;
+  --leading-xl: 32px;
+  --weight-xl: 650;
+  --text-display: 36px;
+  --leading-display: 42px;
+  --weight-display: 700;
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.08);
+  --shadow-pop: 0 8px 24px rgba(16,24,40,.14);
+  --shadow-sheet: 0 16px 48px rgba(16,24,40,.20);
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+  --layout-sidebar: 264px;
+  --layout-sidebar-collapsed: 64px;
+  --layout-header: 56px;
+  --layout-chat-column: 760px;
+  --layout-side-panel: 400px;
+  --layout-page-max: 1200px;
+  --layout-touch-target: 44px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #111418;
+    --color-surface: #181c21;
+    --color-surface-2: #21262d;
+    --color-border: #2d333b;
+    --color-border-input: #7d8691;
+    --color-text: #e7eaee;
+    --color-text-muted: #a2abb6;
+    --color-accent: #a9bbcf;
+    --color-accent-hover: #c2d0de;
+    --color-on-accent: #111418;
+    --color-accent-soft: #25303c;
+    --color-focus: #79a6ff;
+    --color-danger: #f4786f;
+    --color-on-danger: #111418;
+    --color-danger-soft: #3b1e1c;
+    --color-warning: #e8a94d;
+    --color-warning-soft: #382a13;
+    --color-success: #62c690;
+    --color-success-soft: #17301f;
+    --color-highlight: #5b4b0f;
+    --color-overlay: #000000;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --color-bg: #111418;
+  --color-surface: #181c21;
+  --color-surface-2: #21262d;
+  --color-border: #2d333b;
+  --color-border-input: #7d8691;
+  --color-text: #e7eaee;
+  --color-text-muted: #a2abb6;
+  --color-accent: #a9bbcf;
+  --color-accent-hover: #c2d0de;
+  --color-on-accent: #111418;
+  --color-accent-soft: #25303c;
+  --color-focus: #79a6ff;
+  --color-danger: #f4786f;
+  --color-on-danger: #111418;
+  --color-danger-soft: #3b1e1c;
+  --color-warning: #e8a94d;
+  --color-warning-soft: #382a13;
+  --color-success: #62c690;
+  --color-success-soft: #17301f;
+  --color-highlight: #5b4b0f;
+  --color-overlay: #000000;
+  color-scheme: dark;
+}
+body { background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; animation-duration: 0ms !important; } }

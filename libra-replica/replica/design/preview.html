@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anteprima componenti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* Solo per l'anteprima: in app questi stili sono classi Tailwind del preset. */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-size: var(--text-base); line-height: var(--leading-base); }
+  .page { max-width: var(--layout-page-max); margin: 0 auto; padding: var(--space-7) var(--space-4); display: grid; gap: var(--space-7); }
+  h1 { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: var(--weight-xl); margin: 0; }
+  h2 { font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); margin: 0 0 var(--space-3); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+  .muted { color: var(--color-text-muted); font-size: var(--text-sm); }
+  .btn { white-space: nowrap; font: inherit; font-size: var(--text-sm); font-weight: 500; height: 40px; padding: 0 var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; transition: background var(--motion-fast) var(--motion-ease); }
+  .btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+  .btn-primary:hover { background: var(--color-accent-hover); }
+  .btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
+  .btn-ghost { background: transparent; color: var(--color-text); }
+  .btn-ghost:hover { background: var(--color-surface-2); }
+  .btn-danger { background: var(--color-danger); color: var(--color-on-danger); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .field { display: grid; gap: var(--space-1); min-width: 260px; }
+  label { font-size: var(--text-sm); font-weight: 500; }
+  .input { font: inherit; height: 40px; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-input); background: var(--color-bg); color: var(--color-text); }
+  .input.error { border-color: var(--color-danger); }
+  .err { font-size: var(--text-sm); color: var(--color-danger); }
+  .badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 500; }
+  .b-neutral { background: var(--color-surface-2); color: var(--color-text-muted); }
+  .b-success { background: var(--color-success-soft); color: var(--color-success); }
+  .b-warning { background: var(--color-warning-soft); color: var(--color-warning); }
+  .b-danger { background: var(--color-danger-soft); color: var(--color-danger); }
+  .b-accent { background: var(--color-accent-soft); color: var(--color-accent); }
+  .b-dashed { border: 1px dashed var(--color-border-input); }
+  .ico { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .card { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: var(--space-4); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-5); }
+  .answer { font-family: var(--font-serif); font-size: var(--text-reading); line-height: var(--leading-reading); margin: 0; }
+  .pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin: 0 2px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font: 500 var(--text-xs)/1 var(--font-sans); border: 0; vertical-align: 2px; cursor: pointer; }
+  .sources { margin-top: var(--space-3); }
+  .user { background: var(--color-surface-2); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); justify-self: end; max-width: 80%; }
+  .chat { display: grid; gap: var(--space-4); }
+  .tray { font-size: var(--text-sm); color: var(--color-text-muted); display: flex; gap: var(--space-2); align-items: center; }
+  .hover { width: 360px; box-shadow: var(--shadow-pop); }
+  .passage { font-family: var(--font-serif); font-size: var(--text-sm); line-height: var(--leading-sm); margin: var(--space-2) 0 0; }
+  .nb { white-space: nowrap; }
+  mark { background: var(--color-highlight); color: var(--color-text); padding: 0 2px; border-radius: 2px; }
+  .mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+  .topic { display: grid; gap: var(--space-3); }
+  .topic-head { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; }
+  .rule { display: flex; gap: var(--space-2); font-size: var(--text-sm); align-items: flex-start; padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+  .ok { color: var(--color-success); } .ko { color: var(--color-danger); }
+  .composer { border: 1px solid var(--color-border-input); border-radius: var(--radius-lg); padding: var(--space-3); display: grid; gap: var(--space-3); background: var(--color-bg); }
+  .composer textarea { font: inherit; border: 0; resize: none; background: transparent; color: var(--color-text); outline: none; }
+  .composer:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .tools .spacer { flex: 1; }
+  .tools .send { margin-left: auto; }
+  .surface-strip { background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-5); }
+</style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>Sistema visivo · anteprima</h1>
+    <p class="muted">Colore principale neutro (segnaposto fino alla fase Brand). Tema: segue il sistema operativo.</p>
+  </header>
+
+  <section>
+    <h2>Pulsanti</h2>
+    <div class="row">
+      <button class="btn btn-primary">Avvia review</button>
+      <button class="btn btn-secondary">Annulla</button>
+      <button class="btn btn-ghost">Copia</button>
+      <button class="btn btn-danger">Elimina chat</button>
+      <button class="btn btn-primary" disabled>Invia</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Campi</h2>
+    <div class="row" style="align-items:flex-start">
+      <div class="field"><label for="n">Nome del playbook</label><input id="n" class="input" placeholder="Es. NDA, lato fornitore"></div>
+      <div class="field"><label for="e">Email</label><input id="e" class="input error" value="avv.rossi@" aria-describedby="e-err" aria-invalid="true"><span id="e-err" class="err">Inserisci un indirizzo email completo.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Esiti e stati</h2>
+    <div class="row">
+      <span class="badge b-success"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Nessun rischio</span>
+      <span class="badge b-warning"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>Rischio medio</span>
+      <span class="badge b-danger"><svg class="ico" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 8v4M12 16h.01"/></svg>Rischio alto</span>
+      <span class="badge b-neutral">Non verificabile</span>
+      <span class="badge b-neutral b-dashed">Non trovato</span>
+      <span class="badge b-accent">Sola lettura</span>
+      <span class="badge b-neutral">In elaborazione</span>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Chat con citazioni</h2>
+      <div class="chat">
+        <div class="user">Il recesso del conduttore senza preavviso è valido se il contratto non prevede nulla?</div>
+        <div class="tray"><svg class="ico" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>Ragionato per 9 secondi · 3 fonti interrogate</div>
+        <p class="answer">Il conduttore può recedere per gravi motivi con preavviso di sei <span class="nb">mesi<button class="pill" aria-label="Fonte 1: art. 27 legge 392/1978">1</button>.</span> La giurisprudenza richiede che i motivi siano sopravvenuti e non prevedibili alla <span class="nb">firma<button class="pill" aria-label="Fonte 2: Cassazione civile">2</button>.</span></p>
+        <div class="sources"><span class="badge b-neutral">02 fonti</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Anteprima di una citazione</h2>
+      <div class="card hover" role="dialog" aria-label="Fonte 2">
+        <div class="row" style="gap:var(--space-2)"><span class="pill" style="margin:0">2</span><span class="muted">Giurisprudenza</span></div>
+        <strong style="font-size:var(--text-sm)">Cassazione civile, Sez. III, n. <span class="mono">…/2025</span></strong>
+        <p class="passage">«…i gravi motivi devono essere <mark>determinati da fatti estranei alla volontà del conduttore, imprevedibili e sopravvenuti</mark> alla costituzione del rapporto…»</p>
+        <p class="muted" style="margin:var(--space-2) 0 0">Testo d'esempio per l'anteprima, non una citazione reale.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="surface-strip">
+    <h2>Esito di una review</h2>
+    <div class="card topic">
+      <div class="topic-head"><strong>01 · Durata e recesso</strong><span class="badge b-danger"><svg class="ico" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 8v4M12 16h.01"/></svg>Rischio alto</span></div>
+      <p class="muted" style="margin:0">Il contratto consente il recesso del locatore con 30 giorni di preavviso, sotto la soglia della posizione non accettabile.</p>
+      <div class="rule"><span class="ko">●</span><span><strong>Rilevata</strong> · Il locatore può recedere con meno di 6 mesi di preavviso.</span></div>
+      <div class="rule"><span class="ok">●</span><span><strong>Soddisfatta</strong> · La durata iniziale è di almeno 6 anni.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Composer</h2>
+    <div class="composer">
+      <label for="c" class="muted" style="font-weight:400">Scrivi la tua domanda</label>
+      <textarea id="c" rows="2" placeholder="Chiedi, allega documenti o scrivi @ per citarne uno"></textarea>
+      <div class="tools">
+        <button class="btn btn-ghost">+ Strumenti</button>
+        <button class="btn btn-secondary">Ricerca · Normattiva +3</button>
+        <span class="spacer"></span>
+        <button class="btn btn-primary send">Invia</button>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
