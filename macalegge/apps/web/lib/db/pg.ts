@@ -11,7 +11,25 @@ type Tx = postgres.TransactionSql;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const g = globalThis as { __macaleggeSql?: postgres.Sql };
+
+/** Pura: descrive il collegamento senza rivelare la password (per il log all'avvio e per capire gli errori). */
+export function describeConnection(url: string): string {
+  const m = /^postgres(?:ql)?:\/\/([^:@/]*)(?::([^@]*))?@([^:/?]+)(?::(\d+))?\/([^?]*)/.exec(url.trim());
+  if (!m) return "indirizzo del database non leggibile (deve iniziare con postgresql:// e contenere @)";
+  const [, user, rawPass = "", host, port = "5432", db] = m;
+  let pass = rawPass;
+  try { pass = decodeURIComponent(rawPass); } catch { /* resta com'è */ }
+  const notes: string[] = [];
+  if (!pass) notes.push("PASSWORD MANCANTE");
+  if (/^\[YOUR-/.test(pass)) notes.push("il segnaposto non è stato sostituito: manca DATABASE_PASSWORD");
+  if (/^sb_(publishable|secret)_/.test(pass)) notes.push("la password sembra una CHIAVE API (sb_…), non la password del database");
+  if (/\s/.test(pass)) notes.push("la password contiene spazi");
+  return `utente=${user} server=${host} porta=${port} database=${db} password=${pass.length} caratteri` +
+    (notes.length ? ` · ATTENZIONE: ${notes.join("; ")}` : "");
+}
+
 function client(url: string): postgres.Sql {
+  if (!g.__macaleggeSql) console.log("collegamento al database:", describeConnection(url));
   // una sola connessione condivisa (anche tra i ricaricamenti in sviluppo); prepare:false per il pooler di Supabase
   // connessione cifrata verso il database online; senza cifratura solo per il database su questo computer
   return (g.__macaleggeSql ??= postgres(url, {

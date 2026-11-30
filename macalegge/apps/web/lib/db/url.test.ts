@@ -19,3 +19,19 @@ describe("indirizzo del database", () => {
     expect(resolveDatabaseUrl(undefined, "x")).toBe("");
   });
 });
+
+describe("descrizione del collegamento (senza password)", async () => {
+  const { describeConnection } = await import("./pg");
+  const base = "@aws-1-eu-west-1.pooler.supabase.com:6543/postgres";
+  it("mostra utente, server, porta e lunghezza della password, mai la password", () => {
+    const d = describeConnection(`postgresql://postgres.abc:Segreta12345${base}`);
+    expect(d).toBe("utente=postgres.abc server=aws-1-eu-west-1.pooler.supabase.com porta=6543 database=postgres password=12 caratteri");
+    expect(d).not.toContain("Segreta");
+  });
+  it("segnala gli errori tipici", () => {
+    expect(describeConnection(`postgresql://postgres.abc:[YOUR-DATABASE-PASSWORD]${base}`)).toMatch(/manca DATABASE_PASSWORD/);
+    expect(describeConnection(`postgresql://postgres.abc:sb_publishable_xyz${base}`)).toMatch(/CHIAVE API/);
+    expect(describeConnection(`postgresql://postgres.abc:${base}`)).toMatch(/PASSWORD MANCANTE/);
+    expect(describeConnection("@aws-1-eu-west-1.pooler.supabase.com:6543/postgres")).toMatch(/non leggibile/);
+  });
+});
