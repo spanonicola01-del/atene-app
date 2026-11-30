@@ -36,7 +36,7 @@ Crea o modifica playbook parlando con la chat,review,could,yes,no,
 Auto Mode: topic con domanda e fonti al posto delle regole,review,could,yes,no,
 Esecuzione Review su uno o più file,review,must,yes,yes,"scelta dei documenti pronti, esecuzione in background, aggiornamento automatico"
 Esito per Topic con badge di rischio e motivazione,review,must,yes,partial,badge calcolato dagli esiti; senza AI gli esiti restano non verificabili
-Esito per regola (soddisfatta / rilevata / non verificabile),review,must,yes,partial,"giudice con Claude pronto (output strutturato); si attiva con ANTHROPIC_API_KEY, non provato con l'API vera; senza chiave ogni regola è non verificabile"
+Esito per regola (soddisfatta / rilevata / non verificabile),review,must,yes,partial,"giudice con Claude (ANTHROPIC_API_KEY, non provato con l'API vera) o, per le prove, Gemini (MACALEGGE_AI=gemini, provato il 30/11/2026 sul contratto di esempio: 10 regole su 11 giudicate correttamente, 1 non giudicata per errore del servizio); senza AI ogni regola è non verificabile"
 Citazioni nell'esito che aprono il documento al passaggio,review,must,yes,yes,
 Storico esecuzioni con filtri stato autore,review,should,yes,partial,elenco con stato e data; niente filtri né autore (manca il login)
 Export dell'esito Review in Word,review,should,yes,no,

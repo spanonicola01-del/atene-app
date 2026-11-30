@@ -41,6 +41,7 @@ export const aiJudge: Judge = {
       return await judgeRule({ topic: topic.name, positionKind: position.kind, rule: rule.text,
         passages: passages.map((p) => ({ id: p.id, text: p.text })) });
     } catch (e) {
+      console.error(`giudizio della regola «${rule.text}» non riuscito:`, e);
       return { outcome: "not_verifiable", cite: passages.slice(0, 2).map((p) => p.id),
         reasoning: `Giudizio non disponibile (${aiErrorMessage(e)}): controlla i passaggi citati.` };
     }

@@ -4,7 +4,7 @@
 import { AiRefusal } from "./claude";
 import { AiQuotaExceeded, jsonProvider, type ChatJson } from "./json-provider";
 
-export const GEMINI_MODEL = process.env.MACALEGGE_GEMINI_MODEL ?? "gemini-3.8-flash";
+export const GEMINI_MODEL = process.env.MACALEGGE_GEMINI_MODEL ?? "gemini-3.5-flash";
 
 interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
@@ -26,15 +26,19 @@ const chat: ChatJson = async (system, user, maxTokens) => {
   const headers: Record<string, string> = { "content-type": "application/json" };
   // senza chiave nell'ambiente non si manda l'intestazione: la aggiunge il proxy
   if (process.env.GEMINI_API_KEY) headers["x-goog-api-key"] = process.env.GEMINI_API_KEY;
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+  const send = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
     method: "POST", headers,
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: user }] }],
       generationConfig: { responseMimeType: "application/json", maxOutputTokens: maxTokens * 4 }, // il "ragionamento" conta nei token
     }),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(300_000), // il piano gratuito a volte impiega minuti
   });
+  let r = await send();
+  // 503 = modello sovraccarico, di solito per poco: un secondo tentativo dopo qualche secondo
+  if (r.status === 503) { await new Promise((ok) => setTimeout(ok, 5_000)); r = await send(); }
+  if (r.status === 503) throw new Error("Gemini sovraccarico, riprova tra poco");
   if (r.status === 429) throw new AiQuotaExceeded("quota di Gemini esaurita");
   if (!r.ok) throw new Error(`Gemini: HTTP ${r.status}`);
   return geminiText(await r.json().catch(() => null));
