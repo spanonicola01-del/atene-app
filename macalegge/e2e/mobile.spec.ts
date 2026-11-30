@@ -1,9 +1,9 @@
 // Telefono (Pixel 7): menu, chat, fonti, accessibilità.
-import { expect, onlyDocs, test } from "./fixtures";
+import { expect, onlyDocs, test, P } from "./fixtures";
 
 test("telefono: menu a cassetto, domanda, fonti a tutto schermo, niente scroll orizzontale", async ({ page, axe }) => {
   await onlyDocs(page);
-  await page.goto("/p/demo/chat");
+  await page.goto(`/p/${P}/chat`);
   await axe("chat su telefono");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Apri il menu" }).click();
@@ -17,7 +17,7 @@ test("telefono: menu a cassetto, domanda, fonti a tutto schermo, niente scroll o
 });
 
 test("telefono: pannello delle fonti dentro lo schermo", async ({ page }) => {
-  await page.goto("/p/demo/chat");
+  await page.goto(`/p/${P}/chat`);
   await page.getByRole("button", { name: /^Fonti/ }).click();
   const box = await page.getByText("Dove cercare").locator("..").boundingBox();
   const width = page.viewportSize()!.width;

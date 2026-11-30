@@ -10,9 +10,9 @@ export default async function DocumentViewer({ params, searchParams }: {
 }) {
   const { projectId, docId } = await params;
   const q = await searchParams;
-  const doc = getDocument(docId);
+  const doc = await getDocument(docId);
   if (!doc || doc.project_id !== projectId) notFound();
-  const pages = getPages(docId);
+  const pages = await getPages(docId);
   const hl = { page: Number(q.page), start: Number(q.start), end: Number(q.end) };
   const valid = (t: string) => Number.isInteger(hl.page) && Number.isInteger(hl.start) && Number.isInteger(hl.end)
     && hl.start >= 0 && hl.end > hl.start && hl.end <= t.length;

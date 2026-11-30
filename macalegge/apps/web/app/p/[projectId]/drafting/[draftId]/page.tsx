@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function DraftPage({ params }: { params: Promise<{ projectId: string; draftId: string }> }) {
   const { projectId, draftId } = await params;
-  const d = getDraft(draftId);
+  const d = await getDraft(draftId);
   if (!d || d.project_id !== projectId) notFound();
   return (
     <DraftEditor key={d.id} projectId={projectId} draftId={d.id} name={d.name} html={currentHtml(d)}

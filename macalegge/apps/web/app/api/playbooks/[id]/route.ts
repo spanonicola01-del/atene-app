@@ -6,7 +6,7 @@ import { getPlaybook, savePlaybook } from "@/lib/review-store";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Ctx) {
-  const pb = getPlaybook((await params).id);
+  const pb = await getPlaybook((await params).id);
   return pb ? NextResponse.json(pb) : NextResponse.json({ error: "Playbook non trovato" }, { status: 404 });
 }
 
@@ -16,7 +16,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   const { id } = await params;
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Playbook non valido", issues: body.error.issues }, { status: 400 });
-  const r = savePlaybook(id, body.data.playbook, body.data.updated_at);
+  const r = await savePlaybook(id, body.data.playbook, body.data.updated_at);
   if (r.ok) return NextResponse.json(r.playbook);
   if (r.reason === "not_found") return NextResponse.json({ error: "Playbook non trovato" }, { status: 404 });
   return NextResponse.json({ error: "Il playbook è stato modificato altrove nel frattempo.", current: r.current }, { status: 409 });

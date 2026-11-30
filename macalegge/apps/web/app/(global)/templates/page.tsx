@@ -7,8 +7,8 @@ import { listPlaybooks } from "@/lib/review-store";
 export const metadata = { title: "Modelli" };
 export const dynamic = "force-dynamic";
 
-export default function Templates() {
-  const playbooks = listPlaybooks();
+export default async function Templates() {
+  const playbooks = await listPlaybooks();
   return (
     <div className="mx-auto grid max-w-page gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center gap-3">

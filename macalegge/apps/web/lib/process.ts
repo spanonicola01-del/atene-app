@@ -1,7 +1,7 @@
 // Elaborazione di un documento caricato: testo per pagina -> passaggi citabili.
 // In produzione gira nel job `document.process` (Inngest); qui viene chiamata dopo l'upload.
 import { chunkPages, type PageText } from "@macalegge/shared";
-import { getDocument, readDocumentBytes, saveExtraction, setDocumentStatus } from "./store";
+import { serviceRepo, type Repo } from "./db";
 
 export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 export const ACCEPTED = {
@@ -31,21 +31,23 @@ export async function extractPages(bytes: Buffer, mime: string): Promise<PageTex
   throw new Error("Formato non supportato");
 }
 
-export async function processDocument(id: string): Promise<void> {
-  const doc = getDocument(id);
+/** Lavoro in background, con il ruolo di servizio: chi lo avvia ha già creato il documento passando dalle regole di accesso. */
+export async function processDocument(id: string, db?: Repo): Promise<void> {
+  const r = db ?? (await serviceRepo());
+  const doc = await r.getDocument(id);
   if (!doc) return;
-  setDocumentStatus(id, "processing");
+  await r.setDocumentStatus(id, "processing");
   try {
-    const pages = await extractPages(readDocumentBytes(doc), doc.mime_type);
+    const pages = await extractPages(await r.readDocumentBytes(doc), doc.mime_type);
     if (pages.length > MAX_PAGES) throw new Error(`Il documento ha ${pages.length} pagine: il limite è ${MAX_PAGES}.`);
     if (!pages.some((p) => p.text.trim())) {
       // Probabile scansione: l'OCR arriva con il job vero (lettura PDF di Claude).
       throw new Error("Nessun testo leggibile: sembra una scansione. Il riconoscimento del testo non è ancora disponibile.");
     }
     const chunks = chunkPages(pages).map((c) => ({ ordinal: c.ordinal, page: c.page, char_start: c.start, char_end: c.end, text: c.text }));
-    saveExtraction(id, pages, chunks);
-    setDocumentStatus(id, "ready", { page_count: pages.length, error: null });
+    await r.saveExtraction(id, pages, chunks);
+    await r.setDocumentStatus(id, "ready", { page_count: pages.length, error: null });
   } catch (e) {
-    setDocumentStatus(id, "failed", { error: e instanceof Error ? e.message : "Elaborazione non riuscita" });
+    await r.setDocumentStatus(id, "failed", { error: e instanceof Error ? e.message : "Elaborazione non riuscita" });
   }
 }

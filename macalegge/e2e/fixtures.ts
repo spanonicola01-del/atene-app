@@ -27,3 +27,6 @@ export { expect };
 export async function onlyDocs(page: Page) {
   await page.addInitScript(() => { try { localStorage.setItem("macalegge:sources", JSON.stringify(["docs"])); } catch {} });
 }
+
+/** Pratica su cui girano i test: "demo" nel file di prova, la pratica creata da scripts/with-db.sh con il database. */
+export const P = process.env.E2E_PROJECT ?? "demo";

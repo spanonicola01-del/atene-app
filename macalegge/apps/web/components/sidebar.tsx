@@ -18,14 +18,15 @@ function NavLink({ href, label, Icon, active }: Item & { active: boolean }) {
   );
 }
 
-export function Sidebar({ projectId, projectName }: { projectId: string; projectName: string }) {
+/** projectId null: nessuna pratica ancora (studio appena creato): solo le voci generali. */
+export function Sidebar({ projectId, projectName }: { projectId: string | null; projectName: string | null }) {
   const path = usePathname();
   const global: Item[] = [
     { href: "/search", label: "Cerca", Icon: Search },
     { href: "/home", label: "Home", Icon: Home },
     { href: "/templates", label: "Modelli", Icon: LayoutTemplate },
   ];
-  const project: Item[] = [
+  const project: Item[] = !projectId ? [] : [
     { href: `/p/${projectId}/chat`, label: "Chat", Icon: MessageSquare },
     { href: `/p/${projectId}/review`, label: "Review", Icon: Scale },
     { href: `/p/${projectId}/drafting`, label: "Stesura", Icon: PenLine },
@@ -39,7 +40,7 @@ export function Sidebar({ projectId, projectName }: { projectId: string; project
       <hr className="my-3 border-border" />
       <Link href="/home" className="mb-1 flex h-10 items-center gap-2 rounded-md px-3 text-sm font-medium hover:bg-surface-2" title="Cambia progetto">
         <FolderOpen className="h-5 w-5 shrink-0 text-text-muted" aria-hidden />
-        <span className="truncate">{projectName}</span>
+        <span className="truncate">{projectName ?? "Nessuna pratica: creane una"}</span>
       </Link>
       {project.map((i) => <NavLink key={i.href} {...i} active={isActive(i.href)} />)}
       <div className="mt-auto">

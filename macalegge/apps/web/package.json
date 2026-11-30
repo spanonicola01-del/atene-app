@@ -8,7 +8,8 @@
     "start": "next start -p 3000",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "test:pg:run": "vitest run lib/db"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -28,6 +29,7 @@
     "mammoth": "^1.13.0",
     "next": "^16.4.6",
     "node-html-parser": "^9.0.7",
+    "postgres": "^4.2.0",
     "react": "19.1",
     "react-dom": "19.1",
     "server-only": "^0.0.1",

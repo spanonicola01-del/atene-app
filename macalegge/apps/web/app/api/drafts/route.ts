@@ -21,13 +21,13 @@ export async function POST(req: Request) {
     const form = await req.formData().catch(() => null);
     const projectId = String(form?.get("projectId") ?? "");
     const file = form?.get("file");
-    if (!getProject(projectId)) return NextResponse.json({ error: "Progetto non trovato" }, { status: 404 });
+    if (!await getProject(projectId)) return NextResponse.json({ error: "Progetto non trovato" }, { status: 404 });
     if (!(file instanceof File)) return NextResponse.json({ error: "Manca il file" }, { status: 400 });
     if (file.type !== DOCX && !/\.docx$/i.test(file.name)) return NextResponse.json({ error: "Si possono aprire solo file Word (.docx)." }, { status: 415 });
     if (file.size === 0 || file.size > MAX_BYTES) return NextResponse.json({ error: "Il file è vuoto o supera i 50 MB." }, { status: 413 });
     try {
       const html = await importDocx(Buffer.from(await file.arrayBuffer()));
-      return NextResponse.json(createDraft(projectId, stripExt(file.name), html), { status: 201 });
+      return NextResponse.json(await createDraft(projectId, stripExt(file.name), html), { status: 201 });
     } catch {
       return NextResponse.json({ error: "Il file Word non si apre: potrebbe essere danneggiato o protetto." }, { status: 422 });
     }
@@ -36,13 +36,13 @@ export async function POST(req: Request) {
   const body = Json.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Richiesta non valida" }, { status: 400 });
   const { projectId, name, source, documentId } = body.data;
-  if (!getProject(projectId)) return NextResponse.json({ error: "Progetto non trovato" }, { status: 404 });
-  if (source === "empty") return NextResponse.json(createDraft(projectId, name || UNTITLED, "<p></p>"), { status: 201 });
+  if (!await getProject(projectId)) return NextResponse.json({ error: "Progetto non trovato" }, { status: 404 });
+  if (source === "empty") return NextResponse.json(await createDraft(projectId, name || UNTITLED, "<p></p>"), { status: 201 });
 
-  const doc = documentId ? getDocument(documentId) : null;
+  const doc = documentId ? await getDocument(documentId) : null;
   if (!doc || doc.project_id !== projectId) return NextResponse.json({ error: "Documento non trovato in questa pratica" }, { status: 404 });
   if (doc.mime_type !== DOCX) return NextResponse.json({ error: "Nell'editor si aprono solo file Word (.docx)." }, { status: 415 });
-  const html = await importDocx(readDocumentBytes(doc)).catch(() => null);
+  const html = await importDocx(await readDocumentBytes(doc)).catch(() => null);
   if (!html) return NextResponse.json({ error: "Il file Word non si apre." }, { status: 422 });
-  return NextResponse.json(createDraft(projectId, stripExt(doc.name), html), { status: 201 });
+  return NextResponse.json(await createDraft(projectId, stripExt(doc.name), html), { status: 201 });
 }

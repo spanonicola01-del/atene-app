@@ -4,7 +4,7 @@ import { currentHtml, getDraft } from "@/lib/draft-store";
 export const runtime = "nodejs";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const d = getDraft((await params).id);
+  const d = await getDraft((await params).id);
   if (!d) return new Response("Bozza non trovata", { status: 404 });
   const v = Number(new URL(req.url).searchParams.get("version"));
   const html = Number.isInteger(v) && v > 0 ? d.versions.find((x) => x.number === v)?.html : currentHtml(d);

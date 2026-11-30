@@ -90,7 +90,7 @@ Regole tecniche:
 
 ## Schema
 
-Tabelle: 30 (incluse `invitations` per gli inviti, `device_tokens` per le push, `case_decisions` e `case_headnotes` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `supabase/migrations/20261130000001_schema.sql` (tabelle) e `supabase/migrations/20261130000002_rls.sql` (regole di accesso).
+Tabelle: 30 nello schema iniziale; la migrazione 4 (`20261201000004_app_shapes.sql`) le allinea all'app costruita: citazioni delle risposte, esiti delle Review e albero del playbook diventano jsonb (fotografie del momento, validate dall'app), le bozze hanno nome e versioni proprie, il testo per pagina sta in `document_pages`. Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `supabase/migrations/20261130000001_schema.sql` (tabelle) e `supabase/migrations/20261130000002_rls.sql` (regole di accesso).
 
 Scelte che contano:
 - `review_runs.playbook_snapshot`: l'esito di una review resta uguale anche se il playbook cambia dopo.

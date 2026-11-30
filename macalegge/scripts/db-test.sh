@@ -14,10 +14,17 @@ trap cleanup EXIT
 "${RUN[@]}" "$BIN/initdb" -D "$DIR/data" -U postgres --auth=trust -E UTF8 --locale=C.UTF-8 >/dev/null
 "${RUN[@]}" "$BIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=''" -l "$DIR/log" -w start >/dev/null
 PSQL=(psql -h "$DIR" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
+DB=(psql -h "$DIR" -p "$PORT" -U postgres -d prova -v ON_ERROR_STOP=1 -q -X)
 
-"${PSQL[@]}" -f "$ROOT/supabase/tests/supabase-stub.sql"
-for f in "$ROOT"/supabase/migrations/*.sql; do
-  echo "migrazione: $(basename "$f")"
-  "${PSQL[@]}" -f "$f"
+# un database nuovo per ogni file di prove, con le migrazioni applicate da zero
+fresh() {
+  "${PSQL[@]}" -c "set client_min_messages = warning" -c "drop database if exists prova" -c "create database prova" >/dev/null
+  "${DB[@]}" -f "$ROOT/supabase/tests/supabase-stub.sql"
+  for f in "$ROOT"/supabase/migrations/*.sql; do "${DB[@]}" -f "$f"; done
+}
+for f in "$ROOT"/supabase/migrations/*.sql; do echo "migrazione: $(basename "$f")"; done
+for t in "$ROOT"/supabase/tests/*.test.sql; do
+  echo "== $(basename "$t")"
+  fresh
+  "${DB[@]}" -o /dev/null -f "$t" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
 done
-"${PSQL[@]}" -o /dev/null -f "$ROOT/supabase/tests/access.test.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'

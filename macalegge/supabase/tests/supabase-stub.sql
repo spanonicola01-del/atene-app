@@ -1,8 +1,11 @@
 -- SOLO PER LE PROVE IN LOCALE: imita quanto basta di Supabase (schema auth, ruoli) per applicare
 -- le migrazioni e provare le regole di accesso su un Postgres qualsiasi. Su Supabase non si carica.
-create role anon nologin;
-create role authenticated nologin;
-create role service_role nologin bypassrls;
+-- i ruoli valgono per tutto il server: si creano solo la prima volta
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $$;
 
 create schema auth;
 create table auth.users (

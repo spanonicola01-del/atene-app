@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!aiEnabled()) return NextResponse.json({ error: "L'AI non è configurata." }, { status: 503 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: body.error.issues[0]?.message ?? "Richiesta non valida" }, { status: 400 });
-  const d = getDraft((await params).id);
+  const d = await getDraft((await params).id);
   if (!d) return NextResponse.json({ error: "Bozza non trovata" }, { status: 404 });
   // solo chi sta modificando la bozza può chiedere una modifica
   if (d.lock_holder !== body.data.session || !d.lock_expires_at || d.lock_expires_at < new Date().toISOString())

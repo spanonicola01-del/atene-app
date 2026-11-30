@@ -1,8 +1,8 @@
 // F05 stesura.
-import { expect, test } from "./fixtures";
+import { expect, test, P } from "./fixtures";
 
 test("F05-H1 bozza: scrittura, salvataggio, versioni, ripristino, download", async ({ page, axe }) => {
-  await page.goto("/p/demo/drafting");
+  await page.goto(`/p/${P}/drafting`);
   await axe("pagina stesura");
   await page.getByRole("button", { name: "Nuova bozza" }).click();
   await page.getByRole("button", { name: /Bozza vuota/ }).click();
@@ -19,13 +19,13 @@ test("F05-H1 bozza: scrittura, salvataggio, versioni, ripristino, download", asy
   await page.getByRole("button", { name: "Ripristina la versione 1" }).click();
   await expect(page.getByText(/Ripristinata la versione 1/)).toBeVisible();
   await expect(doc).toHaveText("");
-  const res = await page.request.get(page.url().replace(/\/p\/demo\/drafting\//, "/api/drafts/") + "/docx");
+  const res = await page.request.get(page.url().replace(new RegExp(`/p/${P}/drafting/`), "/api/drafts/") + "/docx");
   expect(res.status()).toBe(200);
   expect((await res.body()).subarray(0, 2).toString()).toBe("PK");
 });
 
 test("F05-E1 seconda scheda in sola lettura", async ({ page, context }) => {
-  await page.goto("/p/demo/drafting");
+  await page.goto(`/p/${P}/drafting`);
   await page.getByRole("button", { name: "Nuova bozza" }).click();
   await page.getByRole("button", { name: /Bozza vuota/ }).click();
   await page.waitForURL(/\/drafting\/[0-9a-f-]{36}$/);

@@ -18,26 +18,26 @@ const Body = z.object({
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!getChat(id)) return NextResponse.json({ error: "Chat non trovata" }, { status: 404 });
-  return NextResponse.json(listMessages(id));
+  if (!await getChat(id)) return NextResponse.json({ error: "Chat non trovata" }, { status: 404 });
+  return NextResponse.json(await listMessages(id));
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const chat = getChat(id);
+  const chat = await getChat(id);
   if (!chat) return NextResponse.json({ error: "Chat non trovata" }, { status: 404 });
   const body = Body.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Richiesta non valida" }, { status: 400 });
 
   // doppio clic su "invia": stessa chiave => stessa coppia domanda/risposta
-  const existing = findByIdempotency(id, body.data.idempotencyKey);
+  const existing = await findByIdempotency(id, body.data.idempotencyKey);
   if (existing) {
-    const all = listMessages(id);
+    const all = await listMessages(id);
     const i = all.findIndex((m) => m.id === existing.id);
     return NextResponse.json({ user: existing, assistant: all[i + 1] ?? null });
   }
 
-  const user = addMessage({ chat_id: id, role: "user", content: body.data.content, status: "done", grounded: true,
+  const user = await addMessage({ chat_id: id, role: "user", content: body.data.content, status: "done", grounded: true,
     steps: [], citations: [], idempotency_key: body.data.idempotencyKey });
   const { sources, content, documentIds } = body.data;
   const groups = sources.filter((x): x is SourceGroup => x !== "docs" && x !== "normativa");
@@ -57,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       normErrors.push(...r.errors);
     } catch (e) { console.error("ricerca normativa non riuscita:", e); normErrors.push("fonti normative non raggiungibili"); }
   }
-  const passages = sources.includes("docs") ? getProjectChunks(chat.project_id, documentIds) : [];
+  const passages = sources.includes("docs") ? await getProjectChunks(chat.project_id, documentIds) : [];
   let a: Answer = answerWithSources(content, passages, decisions, searched, norms);
   if (aiEnabled() && searched.length) {
     const entries = buildSources(content, passages, norms, decisions);
@@ -75,7 +75,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (normErrors.length) a.steps.push(`Normativa, non trovato: ${normErrors.join("; ")}`);
   if (sources.includes("normativa") && !parseReferences(content).length)
     a.steps.push("Per le leggi italiane scrivi il riferimento (es. art. 1571 c.c., art. 27 l. 392/1978): la ricerca per parole di Normattiva non ordina per pertinenza.");
-  const assistant = addMessage({ chat_id: id, role: "assistant", content: a.content, status: "done", grounded: a.grounded,
+  const assistant = await addMessage({ chat_id: id, role: "assistant", content: a.content, status: "done", grounded: a.grounded,
     steps: a.steps, citations: a.citations, idempotency_key: null });
   return NextResponse.json({ user, assistant }, { status: 201 });
 }

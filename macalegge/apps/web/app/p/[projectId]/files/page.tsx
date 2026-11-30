@@ -19,7 +19,7 @@ const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.ma
 
 export default async function Files({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  const docs = listDocuments(projectId);
+  const docs = await listDocuments(projectId);
   const pending = docs.some((d) => d.status === "uploaded" || d.status === "processing");
   return (
     <div className="mx-auto grid max-w-page gap-6 px-4 py-8">

@@ -7,7 +7,7 @@ import { Sidebar } from "./sidebar";
 import { IconButton } from "./ui/button";
 
 /** Sidebar fissa da 1024 px in su; sotto, cassetto aperto dal pulsante menu. */
-export function AppShell({ projectId, projectName, children }: { projectId: string; projectName: string; children: React.ReactNode }) {
+export function AppShell({ projectId, projectName, children }: { projectId: string | null; projectName: string | null; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
@@ -27,7 +27,7 @@ export function AppShell({ projectId, projectName, children }: { projectId: stri
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-          <span className="truncate text-sm font-medium">{projectName}</span>
+          <span className="truncate text-sm font-medium">{projectName ?? "Macalegge"}</span>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>

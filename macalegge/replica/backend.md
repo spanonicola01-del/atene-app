@@ -1,29 +1,44 @@
 # Backend — Macalegge
 
-Stato al 30/11/2026. Supabase (progetto `macalegge`, regione Francoforte), uso interno di un solo studio,
+Stato al 01/12/2026. Supabase (progetto `macalegge`, regione Francoforte), uso interno di un solo studio,
 ingresso solo su invito, accesso con link via email. Nessun pagamento.
 
 ## Cosa c'è
 
 | Parte | Stato | Dove |
 |---|---|---|
-| Schema (30 tabelle) | pronto, provato su Postgres 16 locale | `supabase/migrations/…_schema.sql` |
+| Schema | pronto, provato su Postgres 16 locale; la migrazione 4 allinea chat, playbook, Review e bozze all'app | `supabase/migrations/` |
 | Regole di accesso (RLS) | pronte, provate | `supabase/migrations/…_rls.sql` |
 | Ingresso su invito, primo avvio, elenco persone | pronto, provato (26 controlli) | `supabase/migrations/…_auth.sql`, `supabase/tests/access.test.sql` |
+| Regole sulle tabelle dell'app (chat, Review, bozze, pagine, playbook) | pronte, provate (13 controlli) | `supabase/tests/app.test.sql` |
 | Login con link via email | pronto; provato con un Supabase finto (non raggiungibile) | `apps/web/proxy.ts`, `app/login`, `app/auth/*` |
 | Inviti e persone dello studio | pronto, **non provato con Supabase vero** | `app/(global)/settings` |
-| Dati dell'app (pratiche, documenti, chat, Review, bozze) | **ancora nel file JSON di prova**, uguale per chi entra | `apps/web/lib/store.ts` e simili |
-| File caricati | ancora su disco; da spostare in Supabase Storage | — |
+| Dati dell'app (pratiche, documenti, chat, Review, bozze) | **su Postgres** con `DATABASE_URL`, come la persona collegata (regole di accesso); provati su Postgres locale: 10 scenari + 28 prove nel browser. Senza `DATABASE_URL` resta il file JSON di prova | `apps/web/lib/db/` |
+| Nuova pratica | pronta (Home), visibile a chi la crea o a tutto lo studio | `app/(global)/home` |
+| File caricati | su disco in locale; nella cartella privata `documents` di Supabase Storage online (**non ancora provato con Supabase vero**) | `apps/web/lib/db/files.ts` |
 | Lavori pianificati (sincronizzazione giurisprudenza) | script a mano; da pianificare | `apps/web/scripts/sync-caselaw.ts` |
 
 **Progetto Supabase:** creato dallo studio (Francoforte, piano gratuito). Migrazioni applicate il 30/11/2026 dal SQL Editor
 (un solo file con le tre migrazioni) e verificate: 30 tabelle, 0 senza RLS, trigger degli inviti presente, 4 funzioni.
 Restano da fare: registrazioni libere disattivate, URL e modelli email (con l'indirizzo dell'app online), primo titolare.
 
-**Prossimo passo:** spostare i dati dal file JSON a Supabase, con le query che passano dalle regole di accesso.
-Finché non è fatto, **non caricare documenti veri** anche con il login attivo.
+**Da applicare al progetto Supabase:** la migrazione `20261201000004_app_shapes.sql` (dal SQL Editor, come le altre).
+Le tabelle che toglie erano vuote.
 
-Prove: `npm run db:test` (Postgres locale temporaneo: migrazioni + controlli di accesso), `npm test`, `npm run e2e`.
+**Prossimo passo:** mettere l'app online (fase Deploy) e provare login, inviti, dati e archivio dei file con il progetto vero.
+Fino ad allora, **nessun documento vero dei clienti**.
+
+Prove:
+- `npm run db:test`: Postgres locale temporaneo, migrazioni da zero, 39 controlli di accesso in SQL.
+- `npm run test:pg`: gli scenari del livello dati su Postgres locale, con un utente di prova e un estraneo.
+- `npm run e2e:pg` (dopo `npm run build`): tutte le prove nel browser con l'app sul database locale.
+- `npm test`, `npm run e2e`: le stesse prove sul file JSON.
+
+**Come l'app usa il database:** connessione diretta a Postgres (`DATABASE_URL`, pooler di Supabase). Ogni operazione è
+una transazione che imposta `request.jwt.claims` con l'utente verificato da Supabase Auth e passa al ruolo `authenticated`:
+valgono le stesse regole di accesso delle API di Supabase. Elaborazione dei documenti, esecuzione delle Review e testo delle
+bozze pubblicate usano il ruolo `service_role`, sempre dopo che la richiesta della persona è passata dalle regole.
+L'utente di prova fisso (`MACALEGGE_LOCAL_USER`) vale solo con un database su localhost e senza Supabase Auth.
 
 ## Variabili d'ambiente (solo sul server)
 
@@ -36,6 +51,7 @@ Nessuna ha il prefisso `NEXT_PUBLIC_`: si leggono all'avvio e non finiscono nel 
 | `SUPABASE_PUBLISHABLE_KEY` | Project Settings → API Keys → Publishable key | `sb_publishable_…` |
 | `SUPABASE_SECRET_KEY` | Project Settings → API Keys → Secret key | `sb_secret_…`. Segreta: salta le regole di accesso. Serve solo per gli inviti |
 | `SITE_URL` | l'indirizzo pubblico dell'app | per i link nelle email; senza, si usa quello della richiesta |
+| `DATABASE_URL` | Project Settings → Database → Connection string → **Transaction pooler** (porta 6543) | contiene la password del database: segreta. Senza, l'app usa il file JSON di prova |
 | `ANTHROPIC_API_KEY` / `MACALEGGE_AI` | — | servizio AI (vedi `lib/ai/index.ts`) |
 
 Il file `apps/web/.env.example` va aggiornato a mano con questi nomi (gli strumenti di Claude non possono modificare i file `.env*`);

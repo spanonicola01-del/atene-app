@@ -20,8 +20,8 @@ const fmt = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "
 
 export default async function Drafting({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  const drafts = listDrafts(projectId);
-  const wordDocs = listDocuments(projectId).filter((d) => d.mime_type === DOCX && d.status === "ready").map((d) => ({ id: d.id, name: d.name }));
+  const drafts = await listDrafts(projectId);
+  const wordDocs = (await listDocuments(projectId)).filter((d) => d.mime_type === DOCX && d.status === "ready").map((d) => ({ id: d.id, name: d.name }));
   return (
     <div className="mx-auto grid max-w-page gap-6 px-4 py-8">
       <div className="flex flex-wrap items-center gap-3">

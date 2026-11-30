@@ -1,8 +1,8 @@
 // F02 playbook e F03 review.
-import { expect, test } from "./fixtures";
+import { expect, test, P } from "./fixtures";
 
 test("F03-H1 review del contratto di esempio", async ({ page, axe }) => {
-  await page.goto("/p/demo/review");
+  await page.goto(`/p/${P}/review`);
   await axe("pagina review");
   await page.getByRole("button", { name: "Avvia", exact: true }).first().click();
   const dlg = page.getByRole("dialog", { name: "Scegli i documenti da controllare" });
@@ -16,7 +16,7 @@ test("F03-H1 review del contratto di esempio", async ({ page, axe }) => {
 });
 
 test("F03-K1 finestra documenti da tastiera: Esc chiude e il focus torna al pulsante", async ({ page }) => {
-  await page.goto("/p/demo/review");
+  await page.goto(`/p/${P}/review`);
   const open = page.getByRole("button", { name: "Avvia", exact: true }).first();
   await open.focus();
   await page.keyboard.press("Enter");

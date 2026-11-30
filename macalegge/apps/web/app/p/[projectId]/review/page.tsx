@@ -21,9 +21,9 @@ const fmt = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "
 
 export default async function ReviewPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  const playbooks = listPlaybooks();
-  const runs = listRuns(projectId);
-  const docs = listDocuments(projectId).map((d) => ({ id: d.id, name: d.name, ready: d.status === "ready", pages: d.page_count }));
+  const playbooks = await listPlaybooks();
+  const runs = await listRuns(projectId);
+  const docs = (await listDocuments(projectId)).map((d) => ({ id: d.id, name: d.name, ready: d.status === "ready", pages: d.page_count }));
   const docName = new Map(docs.map((d) => [d.id, d.name]));
   const back = encodeURIComponent(`/p/${projectId}/review`);
 

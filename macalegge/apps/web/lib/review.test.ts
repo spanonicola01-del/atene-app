@@ -17,7 +17,7 @@ type Judge = import("./review").Judge;
 let docId = "";
 beforeAll(async () => {
   const bytes = await buildSamplePdf();
-  docId = store.createDocument({ project_id: "demo", name: SAMPLE_NAME, mime_type: "application/pdf", size_bytes: bytes.length }, bytes).id;
+  docId = (await store.createDocument({ project_id: "demo", name: SAMPLE_NAME, mime_type: "application/pdf", size_bytes: bytes.length }, bytes)).id;
   await processDocument(docId);
 });
 
@@ -30,20 +30,20 @@ const scripted = (map: Record<string, import("@macalegge/shared").RuleOutcome>):
 });
 
 describe("validazione del playbook", () => {
-  it("accetta il playbook di esempio", () => {
+  it("accetta il playbook di esempio", async () => {
     expect(PlaybookInput.safeParse(SAMPLE_PLAYBOOK).success).toBe(true);
   });
-  it("rifiuta un Topic senza posizione non accettabile", () => {
+  it("rifiuta un Topic senza posizione non accettabile", async () => {
     const bad = structuredClone(SAMPLE_PLAYBOOK);
     bad.topics[0].positions = bad.topics[0].positions.filter((p) => p.kind !== "not_acceptable");
     expect(PlaybookInput.safeParse(bad).success).toBe(false);
   });
-  it("rifiuta il testo ideale sulla posizione non accettabile", () => {
+  it("rifiuta il testo ideale sulla posizione non accettabile", async () => {
     const bad = structuredClone(SAMPLE_PLAYBOOK);
     bad.topics[0].positions.find((p) => p.kind === "not_acceptable")!.ideal_language = "x";
     expect(PlaybookInput.safeParse(bad).success).toBe(false);
   });
-  it("rifiuta una posizione senza regole e una regola vuota", () => {
+  it("rifiuta una posizione senza regole e una regola vuota", async () => {
     const a = structuredClone(SAMPLE_PLAYBOOK);
     a.topics[0].positions[0].rules = [];
     expect(PlaybookInput.safeParse(a).success).toBe(false);
@@ -57,7 +57,7 @@ describe("motore della Review", () => {
   const pb = () => ({ ...structuredClone(SAMPLE_PLAYBOOK), id: "pb", created_at: "", updated_at: "" });
 
   it("calcola il rischio dagli esiti: clausola non accettabile rilevata => alto", async () => {
-    const res = await runReview(pb(), store.getProjectChunks("demo"), scripted({
+    const res = await runReview(pb(), await store.getProjectChunks("demo"), scripted({
       "Il conduttore può recedere per gravi motivi con preavviso non superiore a sei mesi.": "met",
       "Il locatore può recedere liberamente prima della scadenza.": "detected",
     }));
@@ -66,7 +66,7 @@ describe("motore della Review", () => {
   });
 
   it("partenza rispettata e nessuna clausola vietata => nessun rischio", async () => {
-    const res = await runReview(pb(), store.getProjectChunks("demo"), scripted({
+    const res = await runReview(pb(), await store.getProjectChunks("demo"), scripted({
       "La durata iniziale è di almeno sei anni.": "met",
       "È previsto il rinnovo tacito alla prima scadenza.": "met",
       "La durata iniziale è inferiore a sei anni.": "not_detected",
@@ -75,7 +75,7 @@ describe("motore della Review", () => {
   });
 
   it("una regola non giudicata e nessuna smentita => non verificabile, con il conteggio giusto", async () => {
-    const res = await runReview(pb(), store.getProjectChunks("demo"), scripted({
+    const res = await runReview(pb(), await store.getProjectChunks("demo"), scripted({
       "Il canone è indicato in cifre.": "met",
       "L'aggiornamento supera il 75% della variazione ISTAT o non ha un limite.": "not_detected",
     }));
@@ -85,11 +85,11 @@ describe("motore della Review", () => {
   });
 
   it("cita passaggi veri: l'offset evidenzia esattamente il testo citato", async () => {
-    const res = await runReview(pb(), store.getProjectChunks("demo"), scripted({}));
+    const res = await runReview(pb(), await store.getProjectChunks("demo"), scripted({}));
     const cites = res.flatMap((t) => t.rules.flatMap((r) => r.citations));
     expect(cites.length).toBeGreaterThan(0);
     for (const c of cites) {
-      const page = store.getPages(c.document_id).find((p) => p.page === c.page)!.text;
+      const page = (await store.getPages(c.document_id)).find((p) => p.page === c.page)!.text;
       expect(page.slice(c.start, c.end)).toBe(c.passage);
     }
     for (const t of res) { // i numeri ripartono da 1 in ogni Topic e non si ripetono al suo interno
@@ -99,7 +99,7 @@ describe("motore della Review", () => {
   });
 
   it("un tema assente dal contratto risulta 'non trovato'", async () => {
-    const res = await runReview(pb(), store.getProjectChunks("demo"), extractiveJudge);
+    const res = await runReview(pb(), await store.getProjectChunks("demo"), extractiveJudge);
     const assic = res.find((t) => t.topic_id === pb().topics[3].id)!;
     expect(assic.risk).toBe("not_found");
     // i temi che il contratto tratta non risultano "non trovato" (Durata, Recesso, Canone e aggiornamento)
@@ -108,7 +108,7 @@ describe("motore della Review", () => {
   });
 
   it("in modalità di prova nessuna regola riceve un esito inventato", async () => {
-    const res = await runReview(pb(), store.getProjectChunks("demo"), extractiveJudge);
+    const res = await runReview(pb(), await store.getProjectChunks("demo"), extractiveJudge);
     const outcomes = res.flatMap((t) => t.rules.map((r) => r.outcome));
     expect(outcomes.every((o) => o === "not_verifiable")).toBe(true);
   });
@@ -116,23 +116,23 @@ describe("motore della Review", () => {
 
 describe("esecuzione e salvataggio", () => {
   it("porta l'esecuzione a 'done' e conserva uno snapshot del playbook", async () => {
-    const saved = rs.createPlaybook(SAMPLE_PLAYBOOK);
-    const run = rs.createRun("demo", saved, [docId]);
+    const saved = await rs.createPlaybook(SAMPLE_PLAYBOOK);
+    const run = await rs.createRun("demo", saved, [docId]);
     await rs.executeRun(run.id);
-    const done = rs.getRun(run.id)!;
+    const done = (await rs.getRun(run.id))!;
     expect(done.status).toBe("done");
     expect(done.results).toHaveLength(SAMPLE_PLAYBOOK.topics.length);
     // modificare il playbook dopo non cambia lo snapshot
-    rs.savePlaybook(saved.id, { ...SAMPLE_PLAYBOOK, name: "Rinominato" }, saved.updated_at);
-    expect(rs.getRun(run.id)!.playbook_snapshot.name).toBe(SAMPLE_PLAYBOOK.name);
+    await rs.savePlaybook(saved.id, { ...SAMPLE_PLAYBOOK, name: "Rinominato" }, saved.updated_at);
+    expect((await rs.getRun(run.id))!.playbook_snapshot.name).toBe(SAMPLE_PLAYBOOK.name);
   });
 
   it("rifiuta un salvataggio basato su una versione vecchia", async () => {
-    const saved = rs.createPlaybook(SAMPLE_PLAYBOOK);
+    const saved = await rs.createPlaybook(SAMPLE_PLAYBOOK);
     await new Promise((r) => setTimeout(r, 5));
-    const first = rs.savePlaybook(saved.id, { ...SAMPLE_PLAYBOOK, name: "A" }, saved.updated_at);
+    const first = await rs.savePlaybook(saved.id, { ...SAMPLE_PLAYBOOK, name: "A" }, saved.updated_at);
     expect(first.ok).toBe(true);
-    const second = rs.savePlaybook(saved.id, { ...SAMPLE_PLAYBOOK, name: "B" }, saved.updated_at);
+    const second = await rs.savePlaybook(saved.id, { ...SAMPLE_PLAYBOOK, name: "B" }, saved.updated_at);
     expect(second).toMatchObject({ ok: false, reason: "conflict" });
   });
 });

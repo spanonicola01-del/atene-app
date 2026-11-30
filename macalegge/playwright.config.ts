@@ -25,6 +25,10 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 60_000,
     // NODE_USE_ENV_PROXY: solo per l'ambiente cloud dietro proxy (Normattiva, EUR-Lex)
-    env: { MACALEGGE_DATA_DIR: DATA, NODE_USE_ENV_PROXY: "1", NEXT_TELEMETRY_DISABLED: "1" },
+    env: {
+      MACALEGGE_DATA_DIR: DATA, NODE_USE_ENV_PROXY: "1", NEXT_TELEMETRY_DISABLED: "1",
+      // con scripts/with-db.sh: database locale e utente di prova (vedi npm run e2e:pg)
+      ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL, MACALEGGE_LOCAL_USER: process.env.MACALEGGE_LOCAL_USER ?? "" } : {}),
+    },
   },
 });

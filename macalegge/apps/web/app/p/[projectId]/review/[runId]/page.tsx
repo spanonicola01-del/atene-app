@@ -31,11 +31,11 @@ function matchLabel(kind: PositionKind, outcomes: RuleOutcome[]) {
 
 export default async function RunPage({ params }: { params: Promise<{ projectId: string; runId: string }> }) {
   const { projectId, runId } = await params;
-  const run = getRun(runId);
+  const run = await getRun(runId);
   if (!run || run.project_id !== projectId) notFound();
   const pb = run.playbook_snapshot;
   const busy = run.status === "pending" || run.status === "running";
-  const docs = run.document_ids.map((id) => getDocument(id)?.name ?? "documento eliminato");
+  const docs = await Promise.all(run.document_ids.map(async (id) => (await getDocument(id))?.name ?? "documento eliminato"));
 
   return (
     <div className="mx-auto grid max-w-chat gap-6 px-4 py-8">
