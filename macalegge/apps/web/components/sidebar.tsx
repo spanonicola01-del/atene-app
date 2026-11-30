@@ -1,5 +1,5 @@
 "use client";
-import { FileStack, FolderOpen, Home, LayoutTemplate, MessageSquare, PenLine, Scale, Search, Settings } from "lucide-react";
+import { FileStack, FolderOpen, Home, LayoutTemplate, MessageSquare, Newspaper, PenLine, Scale, Search, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui/cn";
@@ -24,6 +24,7 @@ export function Sidebar({ projectId, projectName }: { projectId: string | null; 
   const global: Item[] = [
     { href: "/search", label: "Cerca", Icon: Search },
     { href: "/home", label: "Home", Icon: Home },
+    { href: "/novita", label: "Novità", Icon: Newspaper },
     { href: "/templates", label: "Modelli", Icon: LayoutTemplate },
   ];
   const project: Item[] = !projectId ? [] : [

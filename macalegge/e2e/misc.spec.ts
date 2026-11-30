@@ -1,7 +1,7 @@
 // Schermate restanti, errori e validazione delle API.
 import { expect, test, P } from "./fixtures";
 
-for (const [path, label] of [["/home", "home"], ["/templates", "modelli"], ["/login", "accesso"], ["/design", "componenti"], ["/search", "cerca"], ["/settings", "impostazioni"]] as const) {
+for (const [path, label] of [["/home", "home"], ["/templates", "modelli"], ["/login", "accesso"], ["/design", "componenti"], ["/search", "cerca"], ["/settings", "impostazioni"], ["/novita", "novità"]] as const) {
   test(`accessibilità: ${label}`, async ({ page, axe }) => {
     await page.goto(path);
     await axe(label);
@@ -31,4 +31,13 @@ test("stessa chiave di idempotenza: una sola domanda salvata", async ({ request 
   const b = await (await request.post(`/api/chats/${chat.id}/messages`, { data: body })).json();
   expect(b.user.id).toBe(a.user.id);
   expect((await (await request.get(`/api/chats/${chat.id}/messages`)).json())).toHaveLength(2);
+});
+
+test("novità: sezioni delle fonti pubbliche e indicazione della fonte, anche se la Gazzetta non risponde", async ({ page }) => {
+  await page.goto("/novita");
+  await expect(page.getByRole("heading", { level: 1, name: "Novità" })).toBeVisible();
+  for (const h of ["Leggi e decreti", "Corte costituzionale", "Unione europea", "Giustizia amministrativa"])
+    await expect(page.getByRole("heading", { level: 2, name: h })).toBeVisible();
+  await expect(page.getByText(/non sono autentici e sono gratuiti/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navigazione principale" }).getByRole("link", { name: "Novità" })).toHaveAttribute("aria-current", "page");
 });

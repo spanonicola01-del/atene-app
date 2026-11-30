@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { citeLabel, countByGroup, openCaseLaw, searchDecisions, upsertDecisions } from "./db";
+import { citeLabel, countByGroup, latestDecisions, openCaseLaw, searchDecisions, upsertDecisions } from "./db";
 import { decodeEntities, decodeText, mapCorte, mapOpenGA, parseConiListing, splitProvNumber, titleCase } from "./sources";
 
 describe("lettori delle fonti", () => {
@@ -75,5 +75,13 @@ describe("indice", () => {
 
   it("ignora caratteri della sintassi di ricerca nella domanda", () => {
     expect(() => searchDecisions('recesso" OR NOT (*', ["corte_costituzionale"], 5, conn)).not.toThrow();
+  });
+
+  it("ultime decisioni: le più recenti prima, solo le corti chieste e con data", () => {
+    const tar = (n: number, d: string | null) => ({ ...mapOpenGA({ NUMERO_PROVVEDIMENTO: 202600000 + n, NOME_SEDE: "TAR LAZIO - ROMA" }, "tar")!, published_on: d });
+    upsertDecisions([tar(20, "2026-03-01"), tar(21, "2026-11-20"), tar(22, null)], conn);
+    expect(latestDecisions(["tar"], 10, conn).map((d) => d.number)).toEqual(["21", "20"]);
+    expect(latestDecisions(["tar"], 1, conn)).toHaveLength(1);
+    expect(latestDecisions([], 10, conn)).toEqual([]);
   });
 });

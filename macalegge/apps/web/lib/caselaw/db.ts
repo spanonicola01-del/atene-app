@@ -98,3 +98,10 @@ export function countByGroup(conn = openCaseLaw()): Record<SourceGroup, number> 
 export function logSync(source: string, started: string, added: number, note = "", conn = openCaseLaw()) {
   conn.prepare("insert into sync_log values (?, ?, ?, ?, ?)").run(source, started, new Date().toISOString(), added, note);
 }
+
+/** Ultime decisioni pubblicate nell'indice, per la pagina Novità. */
+export function latestDecisions(courts: Court[], limit = 10, conn = openCaseLaw()): Decision[] {
+  if (!courts.length) return [];
+  return conn.prepare(`select * from decisions where court in (${courts.map(() => "?").join(",")}) and published_on is not null
+    order by published_on desc, id desc limit ?`).all(...courts, limit) as unknown as Decision[];
+}
