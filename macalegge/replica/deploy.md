@@ -1,0 +1,68 @@
+# Messa online — Macalegge
+
+Decisione del 01/12/2026: **prova privata** su Render (Francoforte), solo su invito, **solo documenti inventati**.
+Serve a verificare con il progetto Supabase vero login, inviti, dati e archivio dei file. Non è il rilascio per lo studio.
+
+## Controlli prima della messa online (01/12/2026)
+
+| Controllo | Esito |
+|---|---|
+| Prove nel browser (`npm run e2e`, `npm run e2e:pg`) | 28/28 su file JSON e 28/28 su Postgres locale |
+| Prove unitarie (`npm test`, `npm run test:pg`), accesso SQL (`npm run db:test`) | tutte passate; 10/10 scenari su Postgres; 39 controlli SQL |
+| Build di produzione (`npm ci && npm run build`) | passa, senza avvisi; avvio sulla porta `PORT` verificato |
+| Nome (`sweep.py`) | pulito nel codice di Macalegge (gli unici riferimenti sono nella cartella degli strumenti `.replica-pack/`, che non va online) |
+| Difetti aperti S1/S2 | nessuno (BUG-001/002/003 corretti) |
+| Parità (`parity.py`) | 41,1/100, 9 indispensabili su 25 completi: **non pronto per l'uso vero**. Mancano tra l'altro storico delle chat, gestione completa delle pratiche, esportazione in Word/PDF, app mobile, Cassazione |
+| Informativa privacy, condizioni d'uso | da scrivere prima dell'uso vero (elenco dei fornitori in `backend.md`) |
+| Cancellazione dell'account | da fare prima dell'uso vero |
+
+## Render — impostazioni del servizio
+
+New → Web Service → repository `spanonicola01-del/atene-app`.
+
+| Campo | Valore |
+|---|---|
+| Name | `macalegge` |
+| Region | Frankfurt (EU Central) |
+| Branch | `ccr-c0a9db12-6qf5c6` (finché non c'è un ramo principale per Macalegge) |
+| Root Directory | `macalegge` |
+| Runtime | Node |
+| Build Command | `npm ci && npm run build` |
+| Start Command | `npm start` |
+| Instance Type | Starter (il piano gratuito si spegne quando non si usa e non ha disco) |
+| Health Check Path | `/login` |
+| Disk | mount path `/var/data`, 1 GB (indice della giurisprudenza, ~180 MB) |
+
+Variabili d'ambiente (Environment). I valori segreti si copiano da Supabase direttamente in Render, mai in chat:
+
+| Variabile | Valore |
+|---|---|
+| `NODE_VERSION` | `22` |
+| `MACALEGGE_DATA_DIR` | `/var/data` |
+| `SUPABASE_URL` | Supabase → Project Settings → Data API → Project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → Publishable key |
+| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret key (segreta) |
+| `DATABASE_URL` | Supabase → Connect → **Transaction pooler** (porta 6543), con la password del database al posto di `[YOUR-PASSWORD]` (segreta). Il pooler serve anche perché Render si collega in IPv4 |
+| `SITE_URL` | l'indirizzo che Render assegna (es. `https://macalegge.onrender.com`), da aggiungere dopo il primo avvio |
+| `MACALEGGE_AI` + `GEMINI_API_KEY` | facoltative: Gemini per le prove (solo documenti inventati). Senza, l'app risponde in modalità di prova senza AI |
+
+## Dopo il primo avvio
+
+1. Supabase → Authentication: registrazioni libere disattivate; Site URL e Redirect URLs con l'indirizzo di Render
+   (`<indirizzo>/auth/confirm**`); modelli email in italiano (testi in `backend.md`).
+2. Primo titolare: Authentication → Users → Add user → Create new user (email del titolare, "Auto Confirm User");
+   poi nel SQL Editor `select bootstrap_firm('Nome dello studio', 'email@titolare.it');`.
+3. Indice della giurisprudenza sul disco: Render → Shell →
+   `cd apps/web && npx tsx scripts/sync-caselaw.ts --sources corte,openga,coni --years 2025,2026`.
+4. Prova del flusso: accesso con il link via email, nuova pratica, caricamento del contratto di esempio, domanda in chat,
+   Review con il playbook di esempio, bozza. Poi un invito a una seconda email e la prova che non vede le pratiche private.
+
+Il servizio email incluso in Supabase manda solo agli indirizzi dei membri del progetto Supabase e pochissime email l'ora:
+per la prova va bene con la propria email; per invitare altre persone serve un fornitore SMTP (vedi `backend.md`).
+
+## Da tenere d'occhio nella prima settimana
+
+- Render → Logs: errori del server (le righe di Macalegge sono in italiano, per esempio "giudizio della regola … non riuscito").
+- Supabase → Logs → Auth: invii dei link e accessi.
+- Render → Metrics: memoria (l'elaborazione dei PDF ne usa) e riavvii.
+- Supabase → Database → Usage: spazio occupato (piano gratuito: 500 MB).

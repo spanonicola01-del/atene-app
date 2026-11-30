@@ -13,7 +13,10 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 const g = globalThis as { __macaleggeSql?: postgres.Sql };
 function client(url: string): postgres.Sql {
   // una sola connessione condivisa (anche tra i ricaricamenti in sviluppo); prepare:false per il pooler di Supabase
-  return (g.__macaleggeSql ??= postgres(url, { prepare: false, max: 5, idle_timeout: 20, onnotice: () => {} }));
+  // connessione cifrata verso il database online; senza cifratura solo per il database su questo computer
+  return (g.__macaleggeSql ??= postgres(url, {
+    prepare: false, max: 5, idle_timeout: 20, onnotice: () => {}, ssl: isLocalDatabase(url) ? false : "require",
+  }));
 }
 
 export function isLocalDatabase(url: string): boolean {

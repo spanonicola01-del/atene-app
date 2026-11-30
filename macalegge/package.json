@@ -15,10 +15,14 @@
     "e2e": "playwright test --trace off",
     "db:test": "bash scripts/db-test.sh",
     "test:pg": "bash scripts/with-db.sh npm run test:pg:run -w @macalegge/web",
-    "e2e:pg": "bash scripts/with-db.sh playwright test --trace off"
+    "e2e:pg": "bash scripts/with-db.sh playwright test --trace off",
+    "start": "npm run start -w @macalegge/web"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.63.0"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
