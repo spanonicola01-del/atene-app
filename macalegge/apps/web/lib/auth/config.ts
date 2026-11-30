@@ -4,11 +4,11 @@
 // della build. Così si leggono all'avvio dell'app e non finiscono nel codice mandato al browser.
 
 const env = () => process.env;
-export const supabaseUrl = () => env().SUPABASE_URL ?? "";
-export const supabasePublishableKey = () => env().SUPABASE_PUBLISHABLE_KEY ?? "";
+export const supabaseUrl = () => env().SUPABASE_URL?.trim() ?? "";
+export const supabasePublishableKey = () => env().SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
 
 export function authEnabled(e: Record<string, string | undefined> = env()): boolean {
-  return !!(e.SUPABASE_URL && e.SUPABASE_PUBLISHABLE_KEY);
+  return !!(e.SUPABASE_URL?.trim() && e.SUPABASE_PUBLISHABLE_KEY?.trim());
 }
 
 /** Pagine raggiungibili senza essere collegati. */

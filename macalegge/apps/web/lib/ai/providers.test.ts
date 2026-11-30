@@ -79,3 +79,11 @@ describe("schemi delle risposte", () => {
       .toEqual(["met", "not_met", "not_verifiable"]);
   });
 });
+
+describe("scelta del servizio: valori scritti a mano nei pannelli", () => {
+  it("ignora spazi, a capo e maiuscole", () => {
+    expect(aiProvider({ MACALEGGE_AI: " Gemini\n" })).toBe("gemini");
+    expect(aiProvider({ MACALEGGE_AI: "GITHUB " })).toBe("github");
+    expect(aiProvider({ ANTHROPIC_API_KEY: "  ", MACALEGGE_AI: "gemini" })).toBe("gemini");
+  });
+});

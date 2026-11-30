@@ -4,7 +4,7 @@
 import { AiRefusal } from "./claude";
 import { AiQuotaExceeded, jsonProvider, type ChatJson } from "./json-provider";
 
-export const GEMINI_MODEL = process.env.MACALEGGE_GEMINI_MODEL ?? "gemini-3.5-flash";
+export const GEMINI_MODEL = process.env.MACALEGGE_GEMINI_MODEL?.trim() || "gemini-3.5-flash";
 
 interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
@@ -25,7 +25,8 @@ export function geminiText(body: GeminiResponse | null): string {
 const chat: ChatJson = async (system, user, maxTokens, schema) => {
   const headers: Record<string, string> = { "content-type": "application/json" };
   // senza chiave nell'ambiente non si manda l'intestazione: la aggiunge il proxy
-  if (process.env.GEMINI_API_KEY) headers["x-goog-api-key"] = process.env.GEMINI_API_KEY;
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (key) headers["x-goog-api-key"] = key;
   const send = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
     method: "POST", headers,
     body: JSON.stringify({
