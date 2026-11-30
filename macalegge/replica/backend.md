@@ -1,6 +1,6 @@
 # Backend — Macalegge
 
-Stato al 01/12/2026. Supabase (progetto `macalegge`, regione Francoforte), uso interno di un solo studio,
+Stato al 01/12/2026. Supabase (progetto `macalegge`, regione West EU, Irlanda (eu-west-1)), uso interno di un solo studio,
 ingresso solo su invito, accesso con link via email. Nessun pagamento.
 
 ## Cosa c'è
@@ -18,7 +18,7 @@ ingresso solo su invito, accesso con link via email. Nessun pagamento.
 | File caricati | su disco in locale; nella cartella privata `documents` di Supabase Storage online (**non ancora provato con Supabase vero**) | `apps/web/lib/db/files.ts` |
 | Lavori pianificati (sincronizzazione giurisprudenza) | script a mano; da pianificare | `apps/web/scripts/sync-caselaw.ts` |
 
-**Progetto Supabase:** creato dallo studio (Francoforte, piano gratuito). Migrazioni applicate il 30/11/2026 dal SQL Editor
+**Progetto Supabase:** creato dallo studio (Irlanda, eu-west-1, piano gratuito). Migrazioni applicate il 30/11/2026 dal SQL Editor
 (un solo file con le tre migrazioni) e verificate: 30 tabelle, 0 senza RLS, trigger degli inviti presente, 4 funzioni.
 Restano da fare: registrazioni libere disattivate, URL e modelli email (con l'indirizzo dell'app online), primo titolare.
 

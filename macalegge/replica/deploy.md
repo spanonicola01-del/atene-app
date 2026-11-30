@@ -1,6 +1,6 @@
 # Messa online — Macalegge
 
-Decisione del 01/12/2026: **prova privata** su Render (Francoforte), solo su invito, **solo documenti inventati**.
+Decisione del 01/12/2026: **prova privata** su Render (Francoforte; database Supabase in Irlanda, entrambi in UE), solo su invito, **solo documenti inventati**.
 Serve a verificare con il progetto Supabase vero login, inviti, dati e archivio dei file. Non è il rilascio per lo studio.
 
 ## Controlli prima della messa online (01/12/2026)
