@@ -7,7 +7,7 @@ export const metadata = { title: "Accedi" };
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
-  link: "Il link non è valido o è scaduto. Chiedine uno nuovo.",
+  link: "Il link non è valido o è scaduto. Chiedine uno nuovo e aprilo nello stesso browser in cui l'hai chiesto.",
 };
 
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

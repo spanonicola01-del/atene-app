@@ -77,6 +77,15 @@ le righe `STRIPE_*` che contiene non servono.
    `select bootstrap_firm('Nome dello studio', 'email@titolare.it');`. Da lì in poi le persone si invitano da Impostazioni.
 6. **Database → Backups**: controllare che i backup giornalieri siano attivi (nel piano a pagamento lo sono).
 
+## Modelli email standard (senza SMTP proprio)
+
+Sul piano gratuito Supabase non permette di cambiare i modelli email senza un SMTP proprio: partono quelli standard,
+in inglese. L'app accetta tutte le forme del link (`app/auth/confirm/route.ts`):
+- link di accesso standard: arriva con `?code=` (flusso PKCE) e funziona solo nello stesso browser in cui è stato chiesto;
+- invito standard: i dati di accesso sono dopo `#`; una pagina minima li manda a `/auth/session`, che accetta solo
+  richieste da Macalegge stesso e li fa verificare a Supabase;
+- con un SMTP proprio e i modelli in italiano sopra: `?token_hash=`, che funziona su qualsiasi dispositivo.
+
 ## Come funziona l'ingresso
 
 - L'amministratore invita da Impostazioni → l'app registra l'invito (il database accetta solo se è amministratore),
