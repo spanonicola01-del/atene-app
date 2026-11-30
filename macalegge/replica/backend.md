@@ -27,6 +27,11 @@ Restano da fare: registrazioni libere disattivate, URL e modelli email (con l'in
 `drafts`/`draft_versions`/`document_pages` presenti, cartella `documents` in Storage.
 Le prossime migrazioni conviene applicarle a parti brevi, una per scheda.
 
+**Migrazione 5 (`…_grants.sql`):** i progetti Supabase recenti non danno più in automatico i permessi sulle tabelle
+create da SQL ai ruoli `authenticated` e `service_role`: online la prima lettura dava "permission denied for table
+projects". La migrazione li concede in modo esplicito (nessun permesso al ruolo `anon`). Le prove locali ora partono
+senza permessi automatici, come Supabase, e senza questa migrazione falliscono.
+
 **Prossimo passo:** mettere l'app online (fase Deploy) e provare login, inviti, dati e archivio dei file con il progetto vero.
 Fino ad allora, **nessun documento vero dei clienti**.
 
