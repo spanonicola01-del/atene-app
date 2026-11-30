@@ -4,7 +4,7 @@
 // 3. #access_token=…       invito standard: i dati sono dopo "#", li legge solo il browser e li passa a /auth/session.
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
-import { authEnabled, safeNext } from "@/lib/auth/config";
+import { authEnabled, publicOrigin, safeNext } from "@/lib/auth/config";
 import { supabaseServer } from "@/lib/auth/server";
 
 const TYPES: EmailOtpType[] = ["email", "magiclink", "invite"];
@@ -33,12 +33,13 @@ function fragmentPage(next: string) {
 
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
+  const base = publicOrigin(request.headers);
   const next = safeNext(url.searchParams.get("next"));
   const fail = (why: string) => {
     console.error("verifica del link non riuscita:", why);
-    return NextResponse.redirect(new URL("/login?errore=link", url.origin));
+    return NextResponse.redirect(new URL("/login?errore=link", base));
   };
-  if (!authEnabled()) return NextResponse.redirect(new URL("/login", url.origin));
+  if (!authEnabled()) return NextResponse.redirect(new URL("/login", base));
   if (url.searchParams.get("error")) return fail(url.searchParams.get("error_code") ?? "errore dal link");
 
   const tokenHash = url.searchParams.get("token_hash");
@@ -47,11 +48,11 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type && TYPES.includes(type)) {
     const { error } = await (await supabaseServer()).auth.verifyOtp({ token_hash: tokenHash, type });
-    return error ? fail(error.code ?? error.message) : NextResponse.redirect(new URL(next, url.origin));
+    return error ? fail(error.code ?? error.message) : NextResponse.redirect(new URL(next, base));
   }
   if (code) {
     const { error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
-    return error ? fail(error.code ?? error.message) : NextResponse.redirect(new URL(next, url.origin));
+    return error ? fail(error.code ?? error.message) : NextResponse.redirect(new URL(next, base));
   }
   // nessun dato nella parte che il server vede: forse è dopo "#" (invito standard)
   return fragmentPage(next);

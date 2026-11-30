@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { normalizeEmail, siteUrl } from "@/lib/auth/config";
+import { normalizeEmail, publicOrigin } from "@/lib/auth/config";
 import { currentUser, supabaseServer, supabaseService } from "@/lib/auth/server";
 
 export interface ActionState { ok: string | null; error: string | null }
@@ -32,8 +32,7 @@ export async function inviteMember(_prev: ActionState, form: FormData): Promise<
     return { ok: null, error: "Invito non registrato. Riprova." };
   }
 
-  const h = await headers();
-  const origin = siteUrl(`${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`);
+  const origin = publicOrigin(await headers());
   const service = supabaseService();
   const sent = await service.auth.admin.inviteUserByEmail(email, { redirectTo: `${origin}/auth/confirm?next=%2F` });
   if (sent.error) {

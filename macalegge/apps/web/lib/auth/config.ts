@@ -34,3 +34,11 @@ export function normalizeEmail(raw: unknown): string | null {
 export function siteUrl(requestOrigin: string): string {
   return (env().SITE_URL || requestOrigin).replace(/\/+$/, "");
 }
+
+/** Indirizzo pubblico da usare nei link e nei reindirizzamenti. Dietro l'host (Render) il server si vede come
+ *  "localhost:10000": vale SITE_URL, altrimenti le intestazioni che l'host aggiunge (x-forwarded-…). */
+export function publicOrigin(h: { get(name: string): string | null }): string {
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return siteUrl(`${proto.split(",")[0].trim()}://${host.split(",")[0].trim()}`);
+}

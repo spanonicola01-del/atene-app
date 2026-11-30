@@ -2,7 +2,7 @@
 // Invio del link di accesso. Solo per chi ha già un account (creato dall'invito): nessuna registrazione pubblica.
 // Che l'indirizzo abbia un account o no, la risposta è la stessa: dal modulo non si scopre chi è dello studio.
 import { headers } from "next/headers";
-import { authEnabled, normalizeEmail, safeNext, siteUrl } from "@/lib/auth/config";
+import { authEnabled, normalizeEmail, publicOrigin, safeNext } from "@/lib/auth/config";
 import { supabaseServer } from "@/lib/auth/server";
 
 export interface LoginState { sent: boolean; error: string | null; email?: string }
@@ -12,8 +12,7 @@ export async function sendMagicLink(_prev: LoginState, form: FormData): Promise<
   const typed = String(form.get("email") ?? "").slice(0, 254);
   const email = normalizeEmail(typed);
   if (!email) return { sent: false, error: "Scrivi un indirizzo email valido.", email: typed };
-  const h = await headers();
-  const origin = siteUrl(`${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`);
+  const origin = publicOrigin(await headers());
   const next = safeNext(String(form.get("next") ?? ""));
   const { error } = await (await supabaseServer()).auth.signInWithOtp({
     email,

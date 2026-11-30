@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authEnabled, isPublicPath, normalizeEmail, safeNext } from "./config";
+import { authEnabled, isPublicPath, normalizeEmail, publicOrigin, safeNext } from "./config";
 
 describe("accesso: configurazione", () => {
   it("si attiva solo con indirizzo e chiave pubblicabile di Supabase", () => {
@@ -38,5 +38,21 @@ describe("accesso: email", () => {
   it("rifiuta ciò che non è un indirizzo", () => {
     for (const bad of ["", "rossi", "rossi@", "@studio.it", "a b@studio.it", 42, null, "x".repeat(250) + "@a.it"])
       expect(normalizeEmail(bad)).toBeNull();
+  });
+});
+
+describe("accesso: indirizzo pubblico per link e reindirizzamenti", () => {
+  const h = (o: Record<string, string>) => ({ get: (n: string) => o[n] ?? null });
+  it("dietro Render usa l'indirizzo pubblico, non localhost:10000", () => {
+    expect(publicOrigin(h({ host: "localhost:10000", "x-forwarded-host": "atene-app.onrender.com", "x-forwarded-proto": "https" })))
+      .toBe("https://atene-app.onrender.com");
+  });
+  it("in locale resta http://localhost", () => {
+    expect(publicOrigin(h({ host: "localhost:3300" }))).toBe("http://localhost:3300");
+  });
+  it("SITE_URL vince sempre", () => {
+    process.env.SITE_URL = "https://macalegge.esempio.it/";
+    try { expect(publicOrigin(h({ host: "localhost:10000" }))).toBe("https://macalegge.esempio.it"); }
+    finally { delete process.env.SITE_URL; }
   });
 });
