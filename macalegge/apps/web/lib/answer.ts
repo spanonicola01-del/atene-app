@@ -152,3 +152,10 @@ export function answerWithSources(question: string, passages: Passage[], decisio
   parts.push("Modalità di prova: riporto i passaggi senza interpretarli. L'analisi con l'AI arriva con la chiave API.");
   return { content: parts.join("\n\n"), citations: [...docCites, ...normCites, ...caseCites], steps, grounded: true };
 }
+
+/** Ricerca su Altalex (sito privato, Wolters Kluwer): solo un collegamento che apre il loro sito, nessun contenuto
+ *  copiato in Macalegge. Le parole viaggiano nell'indirizzo: il pulsante lo dice prima del clic. */
+export function altalexSearchUrl(question: string): string | null {
+  const q = question.replace(/\s+/g, " ").trim().slice(0, 200).trim();
+  return q ? `https://www.altalex.com/cerca?query=${encodeURIComponent(q)}` : null;
+}

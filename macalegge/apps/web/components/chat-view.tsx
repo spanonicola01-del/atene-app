@@ -1,10 +1,10 @@
 "use client";
-import { AlertCircle, ChevronDown, Info, Paperclip, Send, X } from "lucide-react";
+import { AlertCircle, ChevronDown, ExternalLink, Info, Paperclip, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Message } from "@/lib/store";
-import { splitCitations } from "@/lib/answer";
+import { altalexSearchUrl, splitCitations } from "@/lib/answer";
 import { CitationList, CitationPill } from "./citations";
 import { Button, IconButton } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -77,7 +77,10 @@ export function ChatView({ projectId, chatId, initial, readyDocs, sources: avail
               </div>
             )}
             {messages.map((m) => m.role === "user"
-              ? <div key={m.id} className="max-w-[85%] justify-self-end whitespace-pre-wrap rounded-lg bg-surface-2 px-4 py-3">{m.content}</div>
+              ? <div key={m.id} className="grid max-w-[85%] justify-items-end gap-1 justify-self-end">
+                  <div className="whitespace-pre-wrap rounded-lg bg-surface-2 px-4 py-3">{m.content}</div>
+                  <AltalexLink question={m.content} />
+                </div>
               : <AssistantMessage key={m.id} m={m} projectId={projectId}
                   onSources={(active) => setPanel({ msg: m.id, active })}
                   // il focus su una citazione evidenzia la sua scheda solo se il pannello è già aperto:
@@ -154,5 +157,19 @@ function AssistantMessage({ m, projectId, onSources, onFocusCite }: {
         </button>
       )}
     </article>
+  );
+}
+
+/** Apre la stessa domanda su Altalex. Il testo della domanda va al loro sito: niente nomi o dati dei clienti. */
+function AltalexLink({ question }: { question: string }) {
+  const href = altalexSearchUrl(question);
+  if (!href) return null;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer"
+      title="Il testo della domanda viene inviato ad Altalex: non usarlo con nomi o dati dei clienti"
+      className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent hover:underline">
+      Cerca anche su Altalex<ExternalLink className="h-3 w-3" aria-hidden />
+      <span className="sr-only">(sito esterno, si apre in una nuova scheda; il testo della domanda viene inviato ad Altalex)</span>
+    </a>
   );
 }

@@ -8,7 +8,7 @@ process.env.MACALEGGE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "macalegg
 
 const store = await import("./store");
 const { processDocument, extractPages } = await import("./process");
-const { answerFromDocuments, splitCitations } = await import("./answer");
+const { altalexSearchUrl, answerFromDocuments, splitCitations } = await import("./answer");
 const { buildSamplePdf, SAMPLE_NAME } = await import("./sample");
 
 let docId = "";
@@ -75,5 +75,13 @@ describe("splitCitations", () => {
     expect(splitCitations("A [[1]] b [[2]].")).toEqual([
       { type: "text", text: "A " }, { type: "cite", n: 1 }, { type: "text", text: " b " }, { type: "cite", n: 2 }, { type: "text", text: "." },
     ]);
+  });
+});
+
+describe("altalexSearchUrl", () => {
+  it("codifica la domanda, toglie spazi e a capo e la accorcia", () => {
+    expect(altalexSearchUrl("  recesso   del\nconduttore & preavviso ")).toBe("https://www.altalex.com/cerca?query=recesso%20del%20conduttore%20%26%20preavviso");
+    expect(decodeURIComponent(altalexSearchUrl("a".repeat(500))!.split("query=")[1])).toHaveLength(200);
+    expect(altalexSearchUrl("   ")).toBeNull();
   });
 });
