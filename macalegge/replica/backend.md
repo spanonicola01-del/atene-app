@@ -22,8 +22,10 @@ ingresso solo su invito, accesso con link via email. Nessun pagamento.
 (un solo file con le tre migrazioni) e verificate: 30 tabelle, 0 senza RLS, trigger degli inviti presente, 4 funzioni.
 Restano da fare: registrazioni libere disattivate, URL e modelli email (con l'indirizzo dell'app online), primo titolare.
 
-**Da applicare al progetto Supabase:** la migrazione `20261201000004_app_shapes.sql` (dal SQL Editor, come le altre).
-Le tabelle che toglie erano vuote.
+**Migrazione 4 applicata al progetto Supabase** il 01/12/2026 dal SQL Editor, in cinque parti nell'ordine del file
+(incollata intera, l'editor l'aveva spezzata). Verificata: 24 tabelle, 0 senza RLS, colonna `messages.citations`,
+`drafts`/`draft_versions`/`document_pages` presenti, cartella `documents` in Storage.
+Le prossime migrazioni conviene applicarle a parti brevi, una per scheda.
 
 **Prossimo passo:** mettere l'app online (fase Deploy) e provare login, inviti, dati e archivio dei file con il progetto vero.
 Fino ad allora, **nessun documento vero dei clienti**.
