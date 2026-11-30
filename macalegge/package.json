@@ -12,7 +12,8 @@
     "test": "npm run test -w @macalegge/shared && npm run test -w @macalegge/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "seed": "npm run seed -w @macalegge/web",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "db:test": "bash scripts/db-test.sh"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

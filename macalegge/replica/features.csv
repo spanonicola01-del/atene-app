@@ -1,5 +1,5 @@
 feature,area,priority,original,clone,notes
-Registrazione e accesso con email,account,must,yes,no,
+Registrazione e accesso con email,account,must,yes,partial,"accesso con link via email solo su invito (Supabase), proxy, uscita anche da tutti i dispositivi, persone dello studio e inviti; regole di accesso provate su Postgres locale; non ancora provato con il progetto Supabase vero; i dati restano nel file di prova"
 Accesso con Google o Microsoft,account,should,yes,no,
 Progetti: crea rinomina archivia,progetti,must,yes,no,
 Cambio progetto dal pannello laterale,progetti,must,yes,no,

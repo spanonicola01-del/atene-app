@@ -90,7 +90,7 @@ Regole tecniche:
 
 ## Schema
 
-Tabelle: 30 (incluse `invitations` per gli inviti, `device_tokens` per le push, `case_decisions` e `case_headnotes` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `replica/schema.sql` (tabelle) e `replica/schema-rls.sql` (regole di accesso).
+Tabelle: 30 (incluse `invitations` per gli inviti, `device_tokens` per le push, `case_decisions` e `case_headnotes` per la giurisprudenza). Accesso: **Row Level Security** su ogni tabella, con due funzioni (`project_level`, `is_team_member`) più due per le chat. Testato in Postgres 16: il secondo utente non vede nulla del primo; una chat condivisa è visibile, il progetto no. Vedi `supabase/migrations/20261130000001_schema.sql` (tabelle) e `supabase/migrations/20261130000002_rls.sql` (regole di accesso).
 
 Scelte che contano:
 - `review_runs.playbook_snapshot`: l'esito di una review resta uguale anche se il playbook cambia dopo.

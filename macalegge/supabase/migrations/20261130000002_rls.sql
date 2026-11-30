@@ -1,4 +1,4 @@
--- Regole di accesso (Row Level Security). Da caricare dopo schema.sql.
+-- Regole di accesso (Row Level Security). Si applica dopo …_schema.sql.
 -- ---------------------------------------------------------------- accesso (RLS)
 -- Regola unica: posso leggere un oggetto se posso leggere il suo progetto; scrivere se ho 'edit'.
 create or replace function project_level(p uuid) returns access_level

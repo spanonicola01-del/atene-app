@@ -485,4 +485,4 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- Le regole di accesso (Row Level Security) sono in schema-rls.sql: caricarlo subito dopo questo file.
+-- Le regole di accesso (Row Level Security) sono nella migrazione successiva (…_rls.sql).
