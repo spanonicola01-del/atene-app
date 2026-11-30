@@ -7,8 +7,20 @@ import type { AiAnswerPart, AiSource } from "./claude";
 
 export class AiQuotaExceeded extends Error {}
 
-/** Manda istruzioni di sistema e messaggio, restituisce il testo JSON della risposta. */
-export type ChatJson = (system: string, user: string, maxTokens: number) => Promise<string>;
+/** Manda istruzioni di sistema e messaggio, restituisce il testo JSON della risposta.
+ *  `schema` (JSON Schema) obbliga il servizio a rispettare la forma; il contenuto si verifica comunque qui. */
+export type ChatJson = (system: string, user: string, maxTokens: number, schema: JsonSchema) => Promise<string>;
+export type JsonSchema = { name: string; schema: Record<string, unknown> };
+
+const str = { type: "string" };
+const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+export const SCHEMAS = {
+  answer: { name: "risposta", schema: obj({ parts: { type: "array", items: obj({
+    text: str, citations: { type: "array", items: obj({ source: str, quote: str }) } }) } }) },
+  judge: { name: "giudizio", schema: obj({ outcome: { type: "string", enum: ["satisfied", "violated", "not_verifiable"] },
+    reasoning: str, cited_passages: { type: "array", items: str } }) },
+  rewrite: { name: "riscrittura", schema: obj({ replacement: str, note: str }) },
+} satisfies Record<string, JsonSchema>;
 type Kind = "starting" | "fallback" | "not_acceptable";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFC").replace(/[«»"“”'’]/g, "").replace(/\s+/g, " ").trim();
@@ -66,7 +78,7 @@ export function jsonProvider(chat: ChatJson) {
   return {
     async answer(question: string, sources: AiSource[]) {
       const listed = sources.map((s, i) => `[S${i + 1}] ${s.title}${s.note ? ` (${s.note})` : ""}\n${s.text}`).join("\n\n");
-      return verifyAnswer(parse(await chat(ANSWER_SYSTEM, `Fonti:\n\n${listed}\n\nDomanda: ${question}`, 3000)), sources);
+      return verifyAnswer(parse(await chat(ANSWER_SYSTEM, `Fonti:\n\n${listed}\n\nDomanda: ${question}`, 3000, SCHEMAS.answer)), sources);
     },
     async judgeRule(input: { topic: string; positionKind: Kind; rule: string; passages: { id: string; text: string }[] }) {
       if (!input.passages.length) return { outcome: "not_verifiable" as const, reasoning: "Nessun passaggio del contratto riguarda questa regola.", cite: [] };
@@ -74,11 +86,11 @@ export function jsonProvider(chat: ChatJson) {
         ? 'La regola descrive una clausola che lo studio NON accetta: "violated" significa che il contratto la CONTIENE.'
         : 'La regola descrive una condizione voluta dallo studio: "satisfied" se il contratto la rispetta, "violated" se no.';
       const user = `Passaggi del contratto:\n\n${input.passages.map((p, i) => `[P${i + 1}]\n${p.text}`).join("\n\n")}\n\nTema: ${input.topic}\n${what}\nRegola: ${input.rule}`;
-      return parseJudgement(parse(await chat(JUDGE_SYSTEM, user, 800)), input.positionKind, input.passages.map((p) => p.id));
+      return parseJudgement(parse(await chat(JUDGE_SYSTEM, user, 800, SCHEMAS.judge)), input.positionKind, input.passages.map((p) => p.id));
     },
     async rewrite(input: { documentText: string; selection: string; instruction: string }) {
       const user = `Documento (contesto, non modificarlo):\n\n${input.documentText.slice(0, 60_000)}\n\nPassaggio selezionato:\n«${input.selection}»\n\nIstruzione: ${input.instruction}`;
-      const raw = parse(await chat(REWRITE_SYSTEM, user, 3000)) as { replacement?: string; note?: string };
+      const raw = parse(await chat(REWRITE_SYSTEM, user, 3000, SCHEMAS.rewrite)) as { replacement?: string; note?: string };
       if (!raw?.replacement?.trim()) throw new Error("Riscrittura vuota");
       return { replacement: raw.replacement.trim(), note: raw.note ?? "" };
     },

@@ -22,7 +22,7 @@ export function geminiText(body: GeminiResponse | null): string {
   return text;
 }
 
-const chat: ChatJson = async (system, user, maxTokens) => {
+const chat: ChatJson = async (system, user, maxTokens, schema) => {
   const headers: Record<string, string> = { "content-type": "application/json" };
   // senza chiave nell'ambiente non si manda l'intestazione: la aggiunge il proxy
   if (process.env.GEMINI_API_KEY) headers["x-goog-api-key"] = process.env.GEMINI_API_KEY;
@@ -31,7 +31,7 @@ const chat: ChatJson = async (system, user, maxTokens) => {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: { responseMimeType: "application/json", maxOutputTokens: maxTokens * 4 }, // il "ragionamento" conta nei token
+      generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema.schema, maxOutputTokens: maxTokens * 4 }, // il "ragionamento" conta nei token
     }),
     signal: AbortSignal.timeout(300_000), // il piano gratuito a volte impiega minuti
   });

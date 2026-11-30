@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { geminiText } from "./gemini";
 import { aiProvider } from "./index";
-import { parseJudgement, verifyAnswer } from "./json-provider";
+import { SCHEMAS, parseJudgement, verifyAnswer } from "./json-provider";
 import { AiRefusal } from "./claude";
 
 const sources = [
@@ -62,5 +62,20 @@ describe("risposte di Gemini", () => {
     expect(() => geminiText({ promptFeedback: { blockReason: "SAFETY" } })).toThrow(AiRefusal);
     expect(() => geminiText({ candidates: [{ finishReason: "SAFETY" }] })).toThrow(AiRefusal);
     expect(() => geminiText({ candidates: [] })).toThrow(/senza contenuto/);
+  });
+});
+
+describe("schemi delle risposte", () => {
+  // forma richiesta dalla modalità rigorosa: ogni campo obbligatorio, nessun campo in più
+  const strict = (s: any): boolean => s.type !== "object"
+    ? (s.type !== "array" || strict(s.items))
+    : s.additionalProperties === false && Object.keys(s.properties).every((k) => s.required.includes(k)) && Object.values(s.properties).every(strict);
+  it("ogni oggetto ha tutti i campi obbligatori e nessun campo libero", () => {
+    for (const { schema } of Object.values(SCHEMAS)) expect(strict(schema)).toBe(true);
+  });
+  it("gli esiti ammessi sono quelli che il programma sa leggere", () => {
+    const outcomes = (SCHEMAS.judge.schema.properties as any).outcome.enum as string[];
+    expect(outcomes.map((o) => parseJudgement({ outcome: o, cited_passages: ["P1"] }, "starting", ["c1"]).outcome))
+      .toEqual(["met", "not_met", "not_verifiable"]);
   });
 });
