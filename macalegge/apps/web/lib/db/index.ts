@@ -9,7 +9,17 @@ import { NotSignedIn, type Repo } from "./types";
 
 export * from "./types";
 
-const databaseUrl = () => process.env.DATABASE_URL ?? "";
+/**
+ * Indirizzo del database. Si può incollare la riga di Supabase così com'è, con "[YOUR-PASSWORD]" o
+ * "[YOUR-DATABASE-PASSWORD]" dentro, e mettere la password a parte in DATABASE_PASSWORD: l'app la inserisce
+ * (codificata, così anche i simboli funzionano). Evita di modificare a mano una riga lunga.
+ */
+export function resolveDatabaseUrl(raw: string | undefined, password: string | undefined): string {
+  const url = (raw ?? "").trim();
+  if (!url || !password) return url;
+  return url.replace(/\[YOUR-(?:DATABASE-)?PASSWORD\]/g, encodeURIComponent(password.trim()));
+}
+const databaseUrl = () => resolveDatabaseUrl(process.env.DATABASE_URL, process.env.DATABASE_PASSWORD);
 
 export async function currentUserId(): Promise<string | null> {
   const url = databaseUrl();

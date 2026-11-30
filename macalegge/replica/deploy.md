@@ -42,7 +42,8 @@ Variabili d'ambiente (Environment). I valori segreti si copiano da Supabase dire
 | `SUPABASE_URL` | Supabase → Project Settings → Data API → Project URL |
 | `SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → Publishable key |
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret key (segreta) |
-| `DATABASE_URL` | Supabase → Connect → **Transaction pooler** (porta 6543), con la password del database al posto di `[YOUR-PASSWORD]` (segreta). Il pooler serve anche perché Render si collega in IPv4 |
+| `DATABASE_URL` | Supabase → Connect → Direct → **Transaction pooler** (porta 6543), incollata **così com'è**, con `[YOUR-DATABASE-PASSWORD]` dentro. Il pooler serve anche perché Render si collega in IPv4 |
+| `DATABASE_PASSWORD` | la password del database (segreta), da sola: l'app la mette al posto del segnaposto. Evita di modificare a mano la riga lunga |
 | `SITE_URL` | l'indirizzo che Render assegna (es. `https://macalegge.onrender.com`), da aggiungere dopo il primo avvio |
 | `MACALEGGE_AI` + `GEMINI_API_KEY` | facoltative: Gemini per le prove (solo documenti inventati). Senza, l'app risponde in modalità di prova senza AI |
 

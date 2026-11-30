@@ -53,7 +53,8 @@ Nessuna ha il prefisso `NEXT_PUBLIC_`: si leggono all'avvio e non finiscono nel 
 | `SUPABASE_PUBLISHABLE_KEY` | Project Settings → API Keys → Publishable key | `sb_publishable_…` |
 | `SUPABASE_SECRET_KEY` | Project Settings → API Keys → Secret key | `sb_secret_…`. Segreta: salta le regole di accesso. Serve solo per gli inviti |
 | `SITE_URL` | l'indirizzo pubblico dell'app | per i link nelle email; senza, si usa quello della richiesta |
-| `DATABASE_URL` | Project Settings → Database → Connection string → **Transaction pooler** (porta 6543) | contiene la password del database: segreta. Senza, l'app usa il file JSON di prova |
+| `DATABASE_URL` | Connect → Direct → **Transaction pooler** (porta 6543), incollata così com'è | con `[YOUR-DATABASE-PASSWORD]` dentro e la password in `DATABASE_PASSWORD`, oppure con la password già al suo posto. Senza, l'app usa il file JSON di prova |
+| `DATABASE_PASSWORD` | la password del database | segreta; l'app la inserisce (codificata) al posto del segnaposto |
 | `ANTHROPIC_API_KEY` / `MACALEGGE_AI` | — | servizio AI (vedi `lib/ai/index.ts`) |
 
 Il file `apps/web/.env.example` va aggiornato a mano con questi nomi (gli strumenti di Claude non possono modificare i file `.env*`);
