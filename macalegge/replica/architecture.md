@@ -180,6 +180,7 @@ Tutte le route sono server-side, validano l'input con Zod e passano dal client S
 - altrimenti tutte le regole di una posizione di fallback `met` → **medio**
 - nessun passaggio pertinente in nessun documento → **non trovato**
 - regole giudicabili assenti → **non verificabile**
+- una posizione di partenza o di ripiego senza regole smentite, ma con regole non verificabili → **non verificabile** (potrebbe reggere: scelta dello studio)
 - altrimenti → **alto**
 
 ## Le parti che fanno male

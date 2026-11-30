@@ -78,7 +78,7 @@ export async function runReview(playbook: Playbook, passages: Passage[], judge: 
       positions: positions.map((p) => ({ kind: p.kind, outcomes: rules.filter((r) => r.position_id === p.id).map((r) => r.outcome) })),
       nothingFound: !anyFound,
     });
-    out.push({ topic_id: topic.id, risk, nothing_found: !anyFound, reasoning: topicReasoning(risk, rules.length), rules });
+    out.push({ topic_id: topic.id, risk, nothing_found: !anyFound, reasoning: topicReasoning(risk, rules.length, rules.filter((r) => r.outcome === "not_verifiable").length), rules });
   }
   return out;
 }
@@ -91,13 +91,15 @@ function toCitation(query: string, p: Passage, number: number): Citation {
   };
 }
 
-function topicReasoning(risk: TopicResult["risk"], ruleCount: number): string {
+function topicReasoning(risk: TopicResult["risk"], ruleCount: number, unjudged: number): string {
   switch (risk) {
     case "none": return "La posizione di partenza è rispettata.";
     case "medium": return "La posizione di partenza non è rispettata, ma regge una posizione di ripiego.";
     case "high": return "Il contratto contiene una clausola non accettabile, oppure non regge né la partenza né un ripiego.";
     case "not_found": return "Il contratto non contiene nulla su questo tema.";
     case "pending": return "Valutazione in corso.";
-    default: return `Nessuna delle ${ruleCount} regole è stata giudicata: controlla i passaggi citati.`;
+    default: return unjudged >= ruleCount
+      ? `Nessuna delle ${ruleCount} regole è stata giudicata: controlla i passaggi citati.`
+      : `${unjudged} ${unjudged === 1 ? "regola non è stata giudicata" : "regole non sono state giudicate"} e nessuna regola giudicata smentisce la posizione: controlla i passaggi citati prima di decidere.`;
   }
 }

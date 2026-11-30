@@ -74,6 +74,16 @@ describe("motore della Review", () => {
     expect(res[0].risk).toBe("none");
   });
 
+  it("una regola non giudicata e nessuna smentita => non verificabile, con il conteggio giusto", async () => {
+    const res = await runReview(pb(), store.getProjectChunks("demo"), scripted({
+      "Il canone è indicato in cifre.": "met",
+      "L'aggiornamento supera il 75% della variazione ISTAT o non ha un limite.": "not_detected",
+    }));
+    const canone = res.find((t) => t.topic_id === pb().topics[2].id)!;
+    expect(canone.risk).toBe("not_verifiable");
+    expect(canone.reasoning).toMatch(/^1 regola non è stata giudicata/);
+  });
+
   it("cita passaggi veri: l'offset evidenzia esattamente il testo citato", async () => {
     const res = await runReview(pb(), store.getProjectChunks("demo"), scripted({}));
     const cites = res.flatMap((t) => t.rules.flatMap((r) => r.citations));

@@ -32,6 +32,11 @@ export function topicRisk({ positions, nothingFound }: TopicEvaluation): RiskLev
   if (positions.some((p) => p.kind === "fallback" && allMet(p))) return "medium";
 
   if (!all.some(judged)) return "not_verifiable";
+  // una posizione di partenza o di ripiego che nessuna regola smentisce, ma con regole non verificabili,
+  // potrebbe reggere: il rischio non si può stabilire (scelta dello studio, 30/11/2026)
+  const couldHold = (p: PositionResult) => p.kind !== "not_acceptable" && p.outcomes.length > 0
+    && p.outcomes.every((o) => o === "met" || o === "not_verifiable");
+  if (positions.some(couldHold)) return "not_verifiable";
   return "high";
 }
 

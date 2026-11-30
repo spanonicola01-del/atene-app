@@ -27,8 +27,17 @@ describe("topicRisk", () => {
   it("in corso finché c'è una regola in attesa", () => {
     expect(topicRisk({ positions: [starting("met", "pending")] })).toBe("pending");
   });
-  it("una posizione di partenza parzialmente soddisfatta non è 'nessun rischio'", () => {
-    expect(topicRisk({ positions: [starting("met", "not_verifiable"), notAcc("not_detected")] })).toBe("high");
+  it("una partenza con regole non verificate e nessuna smentita è 'non verificabile', non 'nessun rischio' né 'alto'", () => {
+    expect(topicRisk({ positions: [starting("met", "not_verifiable"), notAcc("not_detected")] })).toBe("not_verifiable");
+  });
+  it("lo stesso vale per un ripiego, se la partenza non regge", () => {
+    expect(topicRisk({ positions: [starting("not_met"), fallback("not_verifiable", "met"), notAcc("not_detected")] })).toBe("not_verifiable");
+  });
+  it("resta alto se le posizioni sono smentite, anche con altre regole non verificate", () => {
+    expect(topicRisk({ positions: [starting("not_met", "not_verifiable"), fallback("not_met"), notAcc("not_detected")] })).toBe("high");
+  });
+  it("una clausola non accettabile rilevata resta alto anche con regole non verificate", () => {
+    expect(topicRisk({ positions: [starting("met", "not_verifiable"), notAcc("detected")] })).toBe("high");
   });
 });
 
