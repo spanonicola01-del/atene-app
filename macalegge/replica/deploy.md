@@ -67,3 +67,14 @@ per la prova va bene con la propria email; per invitare altre persone serve un f
 - Supabase → Logs → Auth: invii dei link e accessi.
 - Render → Metrics: memoria (l'elaborazione dei PDF ne usa) e riavvii.
 - Supabase → Database → Usage: spazio occupato (piano gratuito: 500 MB).
+
+## Stato della prova privata (30/11/2026)
+
+Online su `https://atene-app.onrender.com` (Render, piano gratuito per ora) con il progetto Supabase vero:
+accesso con il link via email, pratica creata, documento caricato nell'archivio privato ed elaborato, domanda in chat
+con risposta di Gemini (`MACALEGGE_AI=gemini`, `MACALEGGE_GEMINI_MODEL=gemini-4-hydrogen`) e citazione verificata.
+Problemi incontrati e risolti: `DATABASE_URL` modificata a mano (ora password a parte in `DATABASE_PASSWORD`),
+permessi sulle tabelle (migrazione 5), indirizzi `localhost:10000` nei reindirizzamenti, link dei modelli email standard.
+
+Restano: chiave segreta di Supabase da sostituire (era comparsa in uno screenshot), piano Starter con disco
+(giurisprudenza e Review lunghe), SMTP proprio (limite di poche email l'ora del servizio incluso in Supabase).
