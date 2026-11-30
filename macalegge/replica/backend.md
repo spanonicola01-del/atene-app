@@ -16,6 +16,10 @@ ingresso solo su invito, accesso con link via email. Nessun pagamento.
 | File caricati | ancora su disco; da spostare in Supabase Storage | — |
 | Lavori pianificati (sincronizzazione giurisprudenza) | script a mano; da pianificare | `apps/web/scripts/sync-caselaw.ts` |
 
+**Progetto Supabase:** creato dallo studio (Francoforte, piano gratuito). Migrazioni applicate il 30/11/2026 dal SQL Editor
+(un solo file con le tre migrazioni) e verificate: 30 tabelle, 0 senza RLS, trigger degli inviti presente, 4 funzioni.
+Restano da fare: registrazioni libere disattivate, URL e modelli email (con l'indirizzo dell'app online), primo titolare.
+
 **Prossimo passo:** spostare i dati dal file JSON a Supabase, con le query che passano dalle regole di accesso.
 Finché non è fatto, **non caricare documenti veri** anche con il login attivo.
 
