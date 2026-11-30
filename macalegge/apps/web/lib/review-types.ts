@@ -57,7 +57,7 @@ export interface ReviewRun {
   playbook_snapshot: Playbook; // gli esiti non cambiano se il playbook viene modificato dopo
   document_ids: string[];
   status: "pending" | "running" | "done" | "failed";
-  judge: "extractive" | "claude" | "github";
+  judge: "extractive" | "claude" | "gemini" | "github";
   error: string | null;
   results: TopicResult[];
   created_at: string;

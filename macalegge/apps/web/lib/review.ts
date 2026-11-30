@@ -16,7 +16,7 @@ export interface Passage {
 
 export interface JudgeInput { topic: Topic; position: Position; rule: Rule; passages: Passage[] }
 export interface Judgement { outcome: RuleOutcome; reasoning: string; cite: string[] /* id dei passaggi */ }
-export interface Judge { name: "extractive" | "claude" | "github"; judge(input: JudgeInput): Promise<Judgement> }
+export interface Judge { name: "extractive" | "claude" | "gemini" | "github"; judge(input: JudgeInput): Promise<Judgement> }
 
 /** Modalità di prova: trova i passaggi ma non giudica. Mai un esito inventato. */
 export const extractiveJudge: Judge = {

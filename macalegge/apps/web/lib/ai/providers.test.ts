@@ -1,14 +1,16 @@
-// Parti pure del collegamento con GitHub Models: verifica delle citazioni e lettura del giudizio.
+// Parti pure dei servizi senza citazioni native (GitHub Models, Gemini): verifica delle citazioni e del giudizio.
 import { describe, expect, it } from "vitest";
-import { parseJudgement, verifyAnswer } from "./github";
+import { geminiText } from "./gemini";
 import { aiProvider } from "./index";
+import { parseJudgement, verifyAnswer } from "./json-provider";
+import { AiRefusal } from "./claude";
 
 const sources = [
   { key: "doc:c1", title: "contratto.pdf, p. 2", text: "La parte conduttrice può recedere per gravi motivi. Il preavviso è di almeno sei mesi." },
   { key: "norm:x", title: "art. 27 l. 392/1978", text: "La durata delle locazioni non può essere inferiore a sei anni." },
 ];
 
-describe("citazioni di GitHub Models", () => {
+describe("citazioni verificate dal programma", () => {
   it("tiene la citazione se la frase è davvero nella fonte, anche con maiuscole e spazi diversi", () => {
     const r = verifyAnswer({ parts: [{ text: "Il preavviso è di sei mesi.", citations: [{ source: "S1", quote: "il preavviso  è di almeno sei mesi" }] }] }, sources);
     expect(r).toEqual({ dropped: 0, parts: [{ text: "Il preavviso è di sei mesi.", cites: [{ key: "doc:c1", cited: "il preavviso  è di almeno sei mesi" }] }] });
@@ -28,7 +30,7 @@ describe("citazioni di GitHub Models", () => {
   });
 });
 
-describe("giudizio di GitHub Models", () => {
+describe("giudizio verificato dal programma", () => {
   const ids = ["c1", "c2"];
   it("traduce l'esito secondo il tipo di posizione e i passaggi P1..Pn negli id", () => {
     expect(parseJudgement({ outcome: "violated", reasoning: "C'è.", cited_passages: ["P2"] }, "not_acceptable", ids))
@@ -42,9 +44,23 @@ describe("giudizio di GitHub Models", () => {
 });
 
 describe("scelta del servizio", () => {
-  it("Claude se c'è la chiave, GitHub Models se richiesto, altrimenti nessuno", () => {
-    expect(aiProvider({ ANTHROPIC_API_KEY: "x", MACALEGGE_AI: "github" })).toBe("claude");
+  it("Claude se c'è la chiave, Gemini o GitHub Models se richiesti, altrimenti nessuno", () => {
+    expect(aiProvider({ ANTHROPIC_API_KEY: "x", MACALEGGE_AI: "gemini" })).toBe("claude");
+    expect(aiProvider({ MACALEGGE_AI: "gemini" })).toBe("gemini");
     expect(aiProvider({ MACALEGGE_AI: "github" })).toBe("github");
+    expect(aiProvider({ MACALEGGE_AI: "altro" })).toBeNull();
     expect(aiProvider({})).toBeNull();
+  });
+});
+
+describe("risposte di Gemini", () => {
+  it("unisce le parti di testo e salta il ragionamento", () => {
+    expect(geminiText({ candidates: [{ content: { parts: [{ text: "pensiero", thought: true }, { text: '{"parts":' }, { text: "[]}" }] }, finishReason: "STOP" }] }))
+      .toBe('{"parts":[]}');
+  });
+  it("un blocco per sicurezza è un rifiuto, una risposta vuota un errore", () => {
+    expect(() => geminiText({ promptFeedback: { blockReason: "SAFETY" } })).toThrow(AiRefusal);
+    expect(() => geminiText({ candidates: [{ finishReason: "SAFETY" }] })).toThrow(AiRefusal);
+    expect(() => geminiText({ candidates: [] })).toThrow(/senza contenuto/);
   });
 });
