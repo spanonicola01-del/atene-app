@@ -153,9 +153,17 @@ export function answerWithSources(question: string, passages: Passage[], decisio
   return { content: parts.join("\n\n"), citations: [...docCites, ...normCites, ...caseCites], steps, grounded: true };
 }
 
-/** Ricerca su Altalex (sito privato, Wolters Kluwer): solo un collegamento che apre il loro sito, nessun contenuto
- *  copiato in Macalegge. Le parole viaggiano nell'indirizzo: il pulsante lo dice prima del clic. */
+/** Ricerche esterne aperte nel browser di chi legge: Altalex (sito privato, Wolters Kluwer) e Cassazione
+ *  (ItalGiure SentenzeWeb, che non risponde ai server ma sì ai browser). Solo collegamenti: nessun contenuto
+ *  letto o copiato da Macalegge. Le parole viaggiano nell'indirizzo: il link lo dice prima del clic. */
+const searchTerms = (question: string) => question.replace(/\s+/g, " ").trim().slice(0, 200).trim();
+
 export function altalexSearchUrl(question: string): string | null {
-  const q = question.replace(/\s+/g, " ").trim().slice(0, 200).trim();
+  const q = searchTerms(question);
   return q ? `https://www.altalex.com/cerca?query=${encodeURIComponent(q)}` : null;
+}
+
+export function cassazioneSearchUrl(question: string): string | null {
+  const q = searchTerms(question);
+  return q ? `https://www.italgiure.giustizia.it/sncass/sncass.php?q=${encodeURIComponent(q)}&tipo=massime` : null;
 }

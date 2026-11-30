@@ -8,7 +8,7 @@ process.env.MACALEGGE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "macalegg
 
 const store = await import("./store");
 const { processDocument, extractPages } = await import("./process");
-const { altalexSearchUrl, answerFromDocuments, splitCitations } = await import("./answer");
+const { altalexSearchUrl, answerFromDocuments, cassazioneSearchUrl, splitCitations } = await import("./answer");
 const { buildSamplePdf, SAMPLE_NAME } = await import("./sample");
 
 let docId = "";
@@ -83,5 +83,12 @@ describe("altalexSearchUrl", () => {
     expect(altalexSearchUrl("  recesso   del\nconduttore & preavviso ")).toBe("https://www.altalex.com/cerca?query=recesso%20del%20conduttore%20%26%20preavviso");
     expect(decodeURIComponent(altalexSearchUrl("a".repeat(500))!.split("query=")[1])).toHaveLength(200);
     expect(altalexSearchUrl("   ")).toBeNull();
+  });
+});
+
+describe("cassazioneSearchUrl", () => {
+  it("apre SentenzeWeb con le parole della domanda", () => {
+    expect(cassazioneSearchUrl("recesso  conduttore")).toBe("https://www.italgiure.giustizia.it/sncass/sncass.php?q=recesso%20conduttore&tipo=massime");
+    expect(cassazioneSearchUrl("")).toBeNull();
   });
 });

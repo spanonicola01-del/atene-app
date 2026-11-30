@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Message } from "@/lib/store";
-import { altalexSearchUrl, splitCitations } from "@/lib/answer";
+import { altalexSearchUrl, cassazioneSearchUrl, splitCitations } from "@/lib/answer";
 import { CitationList, CitationPill } from "./citations";
 import { Button, IconButton } from "./ui/button";
 import { Badge } from "./ui/badge";
@@ -79,7 +79,7 @@ export function ChatView({ projectId, chatId, initial, readyDocs, sources: avail
             {messages.map((m) => m.role === "user"
               ? <div key={m.id} className="grid max-w-[85%] justify-items-end gap-1 justify-self-end">
                   <div className="whitespace-pre-wrap rounded-lg bg-surface-2 px-4 py-3">{m.content}</div>
-                  <AltalexLink question={m.content} />
+                  <ExternalSearches question={m.content} />
                 </div>
               : <AssistantMessage key={m.id} m={m} projectId={projectId}
                   onSources={(active) => setPanel({ msg: m.id, active })}
@@ -160,16 +160,25 @@ function AssistantMessage({ m, projectId, onSources, onFocusCite }: {
   );
 }
 
-/** Apre la stessa domanda su Altalex. Il testo della domanda va al loro sito: niente nomi o dati dei clienti. */
-function AltalexLink({ question }: { question: string }) {
-  const href = altalexSearchUrl(question);
-  if (!href) return null;
+/** Apre la stessa domanda su siti esterni. Il testo della domanda va a quei siti: niente nomi o dati dei clienti. */
+const EXTERNAL = [
+  { label: "Cerca in Cassazione", site: "ItalGiure (Ministero della Giustizia)", url: cassazioneSearchUrl },
+  { label: "Cerca anche su Altalex", site: "Altalex", url: altalexSearchUrl },
+];
+function ExternalSearches({ question }: { question: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer"
-      title="Il testo della domanda viene inviato ad Altalex: non usarlo con nomi o dati dei clienti"
-      className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent hover:underline">
-      Cerca anche su Altalex<ExternalLink className="h-3 w-3" aria-hidden />
-      <span className="sr-only">(sito esterno, si apre in una nuova scheda; il testo della domanda viene inviato ad Altalex)</span>
-    </a>
+    <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+      {EXTERNAL.map(({ label, site, url }) => {
+        const href = url(question);
+        return href && (
+          <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+            title={`Il testo della domanda viene inviato a ${site}: non usarlo con nomi o dati dei clienti`}
+            className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent hover:underline">
+            {label}<ExternalLink className="h-3 w-3" aria-hidden />
+            <span className="sr-only">(sito esterno, si apre in una nuova scheda; il testo della domanda viene inviato a {site})</span>
+          </a>
+        );
+      })}
+    </div>
   );
 }
