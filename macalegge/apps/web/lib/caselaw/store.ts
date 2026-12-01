@@ -52,9 +52,9 @@ export async function lastSyncs(limit = 5): Promise<SyncEntry[]> {
 }
 
 // articoli dei codici
-export async function replaceArticles(rows: LawArticle[]): Promise<number> {
+export async function replaceArticles(rows: LawArticle[], replace = true): Promise<number> {
   const p = await pg();
-  return p ? p.replaceArticles(rows) : local.replaceArticles(rows);
+  return p ? p.replaceArticles(rows, replace) : local.replaceArticles(rows, replace);
 }
 export async function searchArticles(query: string, limit = 3): Promise<(LawArticle & { score: number })[]> {
   const p = await pg();

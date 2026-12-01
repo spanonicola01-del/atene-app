@@ -59,5 +59,9 @@ describe(`archivio della giurisprudenza (${PG ? "Postgres" : "file locale"})`, (
     expect((await store.searchArticles("quali obblighi ha il locatore?", 3)).map((a) => a.id)).toEqual(["cc:1575"]);
     expect((await store.searchArticles("iniziativa economica", 3))[0].id).toBe("cost:41");
     expect((await store.getArticles(["cost:41", "cc:9999"])).map((a) => a.id)).toEqual(["cost:41"]);
+    // lettura incompleta della Costituzione: si aggiorna quel che arriva e non si toglie il resto
+    await store.replaceArticles([art("cost", "1", null, "L'Italia è una Repubblica democratica.")], false);
+    expect((await store.countArticles()).cost).toBe(2);
+    expect((await store.searchArticles("repubblica democratica", 3))[0].id).toBe("cost:1");
   });
 });

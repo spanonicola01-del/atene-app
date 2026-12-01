@@ -42,12 +42,16 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
     };
     // i codici non dipendono dagli anni: si sostituiscono per intero con il testo vigente
     if (sources.includes("codici")) await step("codici", async () => {
+      // prima i codici (un solo file): si salvano anche se poi la Costituzione non arriva
       say(`${NAMES.codici}: codice civile e di procedura civile`);
-      const codes = await importCodes();
+      let n = await replaceArticles(await importCodes());
+      // la Costituzione articolo per articolo: si salva quel che arriva, senza togliere quel che c'era già
       say(`${NAMES.codici}: Costituzione`);
-      const cost = await importCostituzione(htmlToPlain);
-      if (cost.missing.length) say(`${NAMES.codici}: Costituzione senza gli art. ${cost.missing.join(", ")} (Normattiva non ha risposto): riprova più tardi`);
-      return replaceArticles([...codes, ...cost.rows]);
+      const cost = await importCostituzione(htmlToPlain, 139, (k) => say(`${NAMES.codici}: Costituzione, art. ${k} di 139`));
+      n += await replaceArticles(cost.rows, cost.missing.length === 0);
+      if (cost.missing.length) throw new Error(`codici salvati (${n} articoli); Costituzione senza ${cost.missing.length} articoli `
+        + `(${cost.missing.slice(0, 8).join(", ")}${cost.missing.length > 8 ? "…" : ""}): Normattiva non ha risposto, riprova più tardi`);
+      return n;
     });
     if (sources.includes("corte")) await step("corte", async () => upsertDecisions(await importCorte(years)));
     if (sources.includes("openga")) await step("openga", async () => {

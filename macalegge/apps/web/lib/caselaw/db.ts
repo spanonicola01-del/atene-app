@@ -122,17 +122,19 @@ export function articleBody(a: LawArticle): { head: string; body: string } {
 const HEAD_WEIGHT = 8;
 const ART_COLS = ["id", "code", "article", "heading", "path", "text", "url", "nir_id", "vigenza"] as const;
 
-/** Sostituisce tutti gli articoli dei codici presenti in `rows` (gli abrogati nel frattempo spariscono). */
-export function replaceArticles(rows: LawArticle[], conn = openCaseLaw()): number {
+/** Sostituisce tutti gli articoli dei codici presenti in `rows` (gli abrogati nel frattempo spariscono).
+ *  Con `replace = false` aggiunge o aggiorna e basta (lettura incompleta: chi manca resta com'era). */
+export function replaceArticles(rows: LawArticle[], replace = true, conn = openCaseLaw()): number {
   const codes = [...new Set(rows.map((r) => r.code))];
   const ins = conn.prepare(`insert or replace into law_articles (${ART_COLS.join(",")}) values (${ART_COLS.map(() => "?").join(",")})`);
   const fts = conn.prepare("insert into law_search (id, head, body) values (?, ?, ?)");
   conn.exec("begin");
   try {
-    for (const c of codes) {
+    if (replace) for (const c of codes) {
       conn.prepare("delete from law_search where id in (select id from law_articles where code = ?)").run(c);
       conn.prepare("delete from law_articles where code = ?").run(c);
     }
+    else for (const a of rows) conn.prepare("delete from law_search where id = ?").run(a.id);
     for (const a of rows) { const b = articleBody(a); ins.run(...ART_COLS.map((c) => a[c] ?? null)); fts.run(a.id, b.head, b.body); }
     conn.exec("commit");
   } catch (e) { conn.exec("rollback"); throw e; }

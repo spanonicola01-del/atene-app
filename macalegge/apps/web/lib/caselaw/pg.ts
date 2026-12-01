@@ -104,10 +104,10 @@ export function pgCaseLaw(sql: Sql) {
     },
 
     /** Sostituisce gli articoli dei codici presenti in `rows`, in una sola transazione (chi legge non vede mai un codice a metà). */
-    async replaceArticles(rows: LawArticle[], batch = 500): Promise<number> {
+    async replaceArticles(rows: LawArticle[], replace = true, batch = 500): Promise<number> {
       const codes = [...new Set(rows.map((r) => r.code))];
       await service(sql, async (t) => {
-        await t`delete from law_articles where code = any(${codes})`;
+        if (replace) await t`delete from law_articles where code = any(${codes})`;
         for (let i = 0; i < rows.length; i += batch) {
           const data = rows.slice(i, i + batch).map((a) => ({ ...a, ...articleBody(a) }));
           await t.unsafe(`
@@ -116,7 +116,8 @@ export function pgCaseLaw(sql: Sql) {
                    setweight(to_tsvector('simple', coalesce(r.head, '')), 'A') || setweight(to_tsvector('simple', coalesce(r.body, '')), 'D'), now()
             from jsonb_to_recordset(($1::text)::jsonb) as r(id text, code text, article text, heading text, path text, text text,
               url text, nir_id text, vigenza text, head text, body text)
-            on conflict (id) do nothing`, [JSON.stringify(data)]);
+            on conflict (id) do update set heading = excluded.heading, path = excluded.path, text = excluded.text, url = excluded.url,
+              nir_id = excluded.nir_id, vigenza = excluded.vigenza, search = excluded.search, updated_at = now()`, [JSON.stringify(data)]);
         }
       });
       return rows.length;

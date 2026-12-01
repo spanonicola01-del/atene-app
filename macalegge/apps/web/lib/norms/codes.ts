@@ -148,7 +148,8 @@ async function postWithRetry(url: string, body: unknown, tries = 4): Promise<Res
 
 /** Costituzione, articoli 1-139 (le disposizioni transitorie e finali restano consultabili su Normattiva).
  *  Un articolo che non arriva nemmeno dopo i nuovi tentativi si salta (`missing`), senza perdere gli altri. */
-export async function importCostituzione(htmlToPlain: (h: string) => string, articles = 139): Promise<{ rows: LawArticle[]; missing: number[] }> {
+export async function importCostituzione(htmlToPlain: (h: string) => string, articles = 139,
+  progress?: (n: number) => void): Promise<{ rows: LawArticle[]; missing: number[] }> {
   const out: LawArticle[] = [];
   const missing: number[] = [];
   for (let n = 1; n <= articles; n++) {
@@ -158,14 +159,13 @@ export async function importCostituzione(htmlToPlain: (h: string) => string, art
       const r = await postWithRetry(`${API}/atto/dettaglio-atto-urn`, { urn });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       a = ((await r.json()) as { data?: { atto?: typeof a } }).data?.atto;
-    } catch { missing.push(n); continue; }
+    } catch { missing.push(n); await sleep(3000); continue; } // dopo un rifiuto si rallenta ancora
     const text = cleanArticle(htmlToPlain(a?.articoloHtml ?? ""));
     const v = a?.articoloDataInizioVigenza;
     if (text && !isRepealed(text)) out.push({ id: `cost:${n}`, code: "cost", article: String(n), heading: null, path: null, text,
       url: N2LS + urn, nir_id: `it:${urn}`, vigenza: v && /^\d{8}$/.test(v) ? `in vigore dal ${v.slice(6, 8)}/${v.slice(4, 6)}/${v.slice(0, 4)}` : null });
-    await sleep(250);
+    if (n % 10 === 0) progress?.(n);
+    await sleep(800); // con calma: richieste troppo fitte da un server vengono rifiutate
   }
-  // se mancano troppi articoli Normattiva non sta rispondendo: meglio tenere la Costituzione già in archivio
-  if (missing.length > 10) throw new Error(`Costituzione: ${missing.length} articoli non raggiungibili su Normattiva, riprova più tardi`);
   return { rows: out, missing };
 }
