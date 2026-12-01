@@ -3,7 +3,7 @@ import { z } from "zod";
 import { answerWithSources, type Answer } from "@/lib/answer";
 import { aiEnabled, aiErrorMessage, answer, providerLabel } from "@/lib/ai";
 import { assembleAnswer, buildSources } from "@/lib/ai/answer-ai";
-import { SOURCE_GROUPS, getHeadnotes, searchDecisions, type Court, type SourceGroup } from "@/lib/caselaw/db";
+import { SOURCE_GROUPS, getHeadnotes, searchDecisions, type Court, type SourceGroup } from "@/lib/caselaw/store";
 import { findNorms, type NormHit } from "@/lib/norms/fetch";
 import { parseReferences } from "@/lib/norms/refs";
 import { addMessage, findByIdempotency, getChat, getProjectChunks, listMessages } from "@/lib/store";
@@ -44,9 +44,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const courts = groups.flatMap((g) => SOURCE_GROUPS[g].courts as Court[]);
   const searched = [...(sources.includes("docs") ? ["Documenti della pratica"] : []), ...(sources.includes("normativa") ? ["Leggi e regolamenti"] : []),
     ...groups.map((g) => SOURCE_GROUPS[g].label)];
-  let decisions: ReturnType<typeof searchDecisions> = [];
+  let decisions: Awaited<ReturnType<typeof searchDecisions>> = [];
   try {
-    decisions = searchDecisions(content, courts, 4).map((d) => ({ ...d, headnotes: getHeadnotes(d.id) }));
+    decisions = await Promise.all((await searchDecisions(content, courts, 4)).map(async (d) => ({ ...d, headnotes: await getHeadnotes(d.id) })));
   } catch (e) { console.error("ricerca giurisprudenza non riuscita:", e); /* si risponde con le altre fonti */ }
   let norms: NormHit[] = [];
   const normErrors: string[] = [];

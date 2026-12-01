@@ -52,3 +52,11 @@ export async function serviceRepo(): Promise<Repo> {
 }
 
 export const usesDatabase = () => !!databaseUrl();
+
+/** Connessione al database condivisa (null senza DATABASE_URL). Solo per dati pubblici, con il ruolo di servizio. */
+export async function databaseSql() {
+  const url = databaseUrl();
+  if (!url) return null;
+  const { sharedSql } = await import("./pg");
+  return sharedSql(url);
+}

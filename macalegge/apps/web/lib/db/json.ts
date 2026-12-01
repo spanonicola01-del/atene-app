@@ -126,7 +126,10 @@ export const jsonRepo: Repo = {
       const pb = (db.playbooks ?? []).find((p) => p.id === id);
       if (!pb) return { ok: false, reason: "not_found" } as const;
       if (pb.updated_at !== expectedUpdatedAt) return { ok: false, reason: "conflict", current: pb } as const;
-      Object.assign(pb, input, { updated_at: now() });
+      // la data deve cambiare anche se il salvataggio cade nello stesso millisecondo: è lei che rivela i conflitti
+      const t = now();
+      const next = t > pb.updated_at ? t : new Date(Date.parse(pb.updated_at) + 1).toISOString();
+      Object.assign(pb, input, { updated_at: next });
       return { ok: true, playbook: pb } as const;
     });
   },

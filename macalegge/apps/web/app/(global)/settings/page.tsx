@@ -1,9 +1,17 @@
-import { LogOut, Settings, Users } from "lucide-react";
+import { Landmark, LogOut, Settings, Users } from "lucide-react";
 import { ComingSoon } from "@/components/coming-soon";
 import { Button } from "@/components/ui/button";
 import { authEnabled } from "@/lib/auth/config";
 import { currentUser, supabaseServer } from "@/lib/auth/server";
 import { TeamPanel, type Person } from "./team-panel";
+import { CaseLawPanel, type CaseLawInfo } from "./caselaw-panel";
+import { countByGroup, lastSyncs } from "@/lib/caselaw/store";
+import { syncState } from "@/lib/caselaw/sync";
+
+async function caseLawInfo(): Promise<CaseLawInfo> {
+  try { return { counts: await countByGroup(), last: await lastSyncs(6) }; }
+  catch (e) { console.error("archivio della giurisprudenza non disponibile:", e instanceof Error ? e.message : e); return { counts: null, last: [] }; }
+}
 
 export const metadata = { title: "Impostazioni" };
 export const dynamic = "force-dynamic";
@@ -43,6 +51,13 @@ export default async function Page() {
           ? <p className="text-sm text-text-muted">Il tuo account non fa ancora parte dello studio. Chiedi a chi lo gestisce di invitarti.</p>
           : <TeamPanel people={people} meId={me.id} isAdmin={isAdmin} />}
       </section>
+
+      {isAdmin && (
+        <section className="grid gap-3" aria-labelledby="caselaw">
+          <h2 id="caselaw" className="flex items-center gap-2 text-lg"><Landmark className="h-5 w-5" aria-hidden /> Archivio della giurisprudenza</h2>
+          <CaseLawPanel info={await caseLawInfo()} initial={syncState()} />
+        </section>
+      )}
     </div>
   );
 }

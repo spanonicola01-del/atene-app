@@ -105,3 +105,7 @@ export function latestDecisions(courts: Court[], limit = 10, conn = openCaseLaw(
   return conn.prepare(`select * from decisions where court in (${courts.map(() => "?").join(",")}) and published_on is not null
     order by published_on desc, id desc limit ?`).all(...courts, limit) as unknown as Decision[];
 }
+
+export function lastSyncs(limit = 5, conn = openCaseLaw()): { source: string; started_at: string; finished_at: string | null; added: number; note: string }[] {
+  return conn.prepare("select source, started_at, finished_at, added, note from sync_log order by rowid desc limit ?").all(limit) as never;
+}

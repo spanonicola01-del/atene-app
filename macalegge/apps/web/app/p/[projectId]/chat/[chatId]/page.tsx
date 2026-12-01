@@ -8,5 +8,5 @@ export default async function ChatPage({ params }: { params: Promise<{ projectId
   const chat = await getChat(chatId);
   if (!chat || chat.project_id !== projectId) notFound();
   const ready = (await listDocuments(projectId)).filter((d) => d.status === "ready").length;
-  return <ChatView key={chatId} projectId={projectId} chatId={chatId} initial={await listMessages(chatId)} readyDocs={ready} sources={chatSources(ready)} />;
+  return <ChatView key={chatId} projectId={projectId} chatId={chatId} initial={await listMessages(chatId)} readyDocs={ready} sources={await chatSources(ready)} />;
 }

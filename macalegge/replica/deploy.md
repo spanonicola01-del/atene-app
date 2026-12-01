@@ -29,16 +29,15 @@ New → Web Service → repository `spanonicola01-del/atene-app`.
 | Runtime | Node |
 | Build Command | `npm ci && npm run build` |
 | Start Command | `npm start` |
-| Instance Type | Starter (il piano gratuito si spegne quando non si usa e non ha disco) |
+| Instance Type | Free per la prova (si spegne dopo 15 minuti senza visite); Starter per l'uso vero |
 | Health Check Path | `/login` |
-| Disk | mount path `/var/data`, 1 GB (indice della giurisprudenza, ~180 MB) |
+| Disk | non serve: archivio della giurisprudenza nel database (migrazione 6), file nello Storage di Supabase |
 
 Variabili d'ambiente (Environment). I valori segreti si copiano da Supabase direttamente in Render, mai in chat:
 
 | Variabile | Valore |
 |---|---|
 | `NODE_VERSION` | `22` |
-| `MACALEGGE_DATA_DIR` | `/var/data` |
 | `SUPABASE_URL` | Supabase → Project Settings → Data API → Project URL |
 | `SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → Publishable key |
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret key (segreta) |
@@ -53,8 +52,8 @@ Variabili d'ambiente (Environment). I valori segreti si copiano da Supabase dire
    (`<indirizzo>/auth/confirm**`); modelli email in italiano (testi in `backend.md`).
 2. Primo titolare: Authentication → Users → Add user → Create new user (email del titolare, "Auto Confirm User");
    poi nel SQL Editor `select bootstrap_firm('Nome dello studio', 'email@titolare.it');`.
-3. Indice della giurisprudenza sul disco: Render → Shell →
-   `cd apps/web && npx tsx scripts/sync-caselaw.ts --sources corte,openga,coni --years 2025,2026`.
+3. Archivio della giurisprudenza: Impostazioni → Archivio della giurisprudenza → **Aggiorna l'archivio** (solo amministratori;
+   alcuni minuti, si può ripetere). Va nel database Supabase: due anni occupano circa 120 MB dei 500 MB del piano gratuito.
 4. Prova del flusso: accesso con il link via email, nuova pratica, caricamento del contratto di esempio, domanda in chat,
    Review con il playbook di esempio, bozza. Poi un invito a una seconda email e la prova che non vede le pratiche private.
 
@@ -76,5 +75,17 @@ con risposta di Gemini (`MACALEGGE_AI=gemini`, `MACALEGGE_GEMINI_MODEL=gemini-4-
 Problemi incontrati e risolti: `DATABASE_URL` modificata a mano (ora password a parte in `DATABASE_PASSWORD`),
 permessi sulle tabelle (migrazione 5), indirizzi `localhost:10000` nei reindirizzamenti, link dei modelli email standard.
 
-Restano: chiave segreta di Supabase da sostituire (era comparsa in uno screenshot), piano Starter con disco
-(giurisprudenza e Review lunghe), SMTP proprio (limite di poche email l'ora del servizio incluso in Supabase).
+Restano: chiave segreta di Supabase da sostituire (era comparsa in uno screenshot), SMTP proprio (limite di poche
+email l'ora del servizio incluso in Supabase), piano Starter per l'uso vero (il piano gratuito si spegne e può
+interrompere le Review lunghe).
+
+### Archivio della giurisprudenza nel database (01/12/2026)
+
+Prima stava in un file sul disco del server, che il piano gratuito di Render non ha. Ora sta in Supabase
+(tabelle `case_decisions`, `case_headnotes`, `case_sync_log`): le legge chi è collegato, le scrive solo il ruolo di servizio.
+1. Supabase → SQL Editor: incollare ed eseguire `supabase/migrations/20261201000006_caselaw.sql`.
+2. Render: deploy dell'ultima versione; la variabile `MACALEGGE_DATA_DIR` si può togliere.
+3. Macalegge → Impostazioni → Archivio della giurisprudenza → Aggiorna l'archivio.
+
+Misure in locale: archivio completo di due anni (55.190 decisioni) = 118 MB nel database, ricerca 22 ms;
+aggiornamento entro 256 MB di memoria (Render Free ne ha 512).

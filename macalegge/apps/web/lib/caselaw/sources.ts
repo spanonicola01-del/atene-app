@@ -95,9 +95,13 @@ export function mapMassime(records: MassimeRecord[]): Map<string, Headnote[]> {
 
 /** Archivio ufficiale "dal 2001 ad oggi": uno zip che contiene uno zip JSON per anno; le massime sono in un archivio a parte
  * (si chiama "2001_2015" ma contiene anche gli anni successivi, verificato il 2026-11-29). */
+const yearOf = (name: string) => Number(name.match(/_(\d{4})_json\.zip$/)?.[1]);
+// si decomprimono solo gli anni chiesti: l'archivio intero non sta nella memoria di un server piccolo
+const onlyYears = (years: number[]) => ({ filter: (f: { name: string }) => years.includes(yearOf(f.name)) });
+
 export async function importCorte(years: number[]): Promise<Decision[]> {
   const url = "https://dati.cortecostituzionale.it/opendata/distribuzione/pronunce/P_json2001_oggi.zip";
-  const outer = unzipSync(new Uint8Array(await (await get(url, 300_000)).arrayBuffer()));
+  const outer = unzipSync(new Uint8Array(await (await get(url, 300_000)).arrayBuffer()), onlyYears(years));
   const out: Decision[] = [];
   for (const [name, bytes] of Object.entries(outer)) {
     const y = Number(name.match(/_(\d{4})_json\.zip$/)?.[1]);
@@ -109,7 +113,7 @@ export async function importCorte(years: number[]): Promise<Decision[]> {
   }
   await sleep(PAUSE_MS);
   const mUrl = "https://dati.cortecostituzionale.it/opendata/distribuzione/massime/CC_M_2001_2015_json.zip";
-  const mOuter = unzipSync(new Uint8Array(await (await get(mUrl, 300_000)).arrayBuffer()));
+  const mOuter = unzipSync(new Uint8Array(await (await get(mUrl, 300_000)).arrayBuffer()), onlyYears(years));
   const notes = new Map<string, Headnote[]>();
   for (const [name, bytes] of Object.entries(mOuter)) {
     const y = Number(name.match(/_(\d{4})_json\.zip$/)?.[1]);
@@ -157,7 +161,9 @@ export function mapOpenGA(row: OpenGARow, pkg: string): Decision | null {
 
 const OPENGA = "https://openga.giustizia-amministrativa.it/api/3/action";
 
-export async function importOpenGA(years: number[], onProgress?: (msg: string) => void): Promise<Decision[]> {
+/** Con `onRows` le decisioni si consegnano un tribunale e un anno alla volta (e non si accumulano in memoria). */
+export async function importOpenGA(years: number[], onProgress?: (msg: string) => void,
+  onRows?: (rows: Decision[]) => Promise<void>): Promise<Decision[]> {
   const pkgs = (await (await get(`${OPENGA}/package_search?q=name:*-sentenze&rows=200`)).json()) as {
     result: { results: { name: string; resources: { id: string; name: string; format: string }[] }[] };
   };
@@ -167,15 +173,17 @@ export async function importOpenGA(years: number[], onProgress?: (msg: string) =
       const res = p.resources.find((r) => r.format === "CSV" && r.name.endsWith(` - ${y}`));
       if (!res) continue;
       let offset = 0;
+      const chunk: Decision[] = [];
       for (;;) {
         await sleep(PAUSE_MS);
         const page = (await (await get(`${OPENGA}/datastore_search?resource_id=${res.id}&limit=5000&offset=${offset}`)).json()) as {
           result: { records: OpenGARow[]; total: number };
         };
-        out.push(...page.result.records.map((r) => mapOpenGA(r, p.name)).filter((d): d is Decision => !!d));
+        chunk.push(...page.result.records.map((r) => mapOpenGA(r, p.name)).filter((d): d is Decision => !!d));
         offset += page.result.records.length;
         if (!page.result.records.length || offset >= page.result.total) break;
       }
+      if (onRows) await onRows(chunk); else out.push(...chunk);
       onProgress?.(`${p.name} ${y}: ${offset}`);
     }
   }

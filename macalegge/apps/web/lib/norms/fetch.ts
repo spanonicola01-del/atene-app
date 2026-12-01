@@ -18,12 +18,23 @@ export interface NormHit {
   full_text_read: boolean; // true se il passaggio è il testo dell'articolo
 }
 
+// Testi già letti: nel file locale se si può scrivere, altrimenti in memoria (es. server senza disco).
+const memory = new Map<string, { json: string; fetched_at: string }>();
+function cacheDb() {
+  try { return openCaseLaw(); } catch { return null; }
+}
 async function cached<T>(key: string, fn: () => Promise<T | null>): Promise<T | null> {
-  const db = openCaseLaw();
-  const row = db.prepare("select json, fetched_at from norms_cache where key = ?").get(key) as { json: string; fetched_at: string } | undefined;
+  const db = cacheDb();
+  const row = db
+    ? db.prepare("select json, fetched_at from norms_cache where key = ?").get(key) as { json: string; fetched_at: string } | undefined
+    : memory.get(key);
   if (row && Date.now() - Date.parse(row.fetched_at) < TTL_MS) return JSON.parse(row.json) as T;
   const v = await fn();
-  if (v !== null) db.prepare("insert or replace into norms_cache values (?, ?, ?)").run(key, JSON.stringify(v), new Date().toISOString());
+  if (v !== null) {
+    const entry = { json: JSON.stringify(v), fetched_at: new Date().toISOString() };
+    if (db) db.prepare("insert or replace into norms_cache values (?, ?, ?)").run(key, entry.json, entry.fetched_at);
+    else { if (memory.size > 500) memory.clear(); memory.set(key, entry); }
+  }
   return v;
 }
 

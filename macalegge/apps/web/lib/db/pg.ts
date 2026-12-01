@@ -37,6 +37,9 @@ function client(url: string): postgres.Sql {
   }));
 }
 
+/** La connessione condivisa, per chi lavora su tabelle fuori dal Repo (archivio della giurisprudenza). */
+export const sharedSql = (url: string) => client(url);
+
 export function isLocalDatabase(url: string): boolean {
   try {
     const u = new URL(url);

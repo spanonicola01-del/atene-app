@@ -1,6 +1,6 @@
 import { ExternalLink, Newspaper } from "lucide-react";
 import { GU_SERIES, guFeed, type GuSeries, type NewsFeed } from "@/lib/news";
-import { latestDecisions, SOURCE_GROUPS, citeLabel, type Decision } from "@/lib/caselaw/db";
+import { latestDecisions, SOURCE_GROUPS, citeLabel, type Decision } from "@/lib/caselaw/store";
 
 export const metadata = { title: "Novità" };
 export const dynamic = "force-dynamic";
@@ -10,8 +10,9 @@ const fmt = (d: string | null) => d ? new Date(`${d}T12:00:00Z`).toLocaleDateStr
 async function loadGu(s: GuSeries): Promise<(NewsFeed & { stale: boolean }) | null> {
   try { return await guFeed(s); } catch { return null; }
 }
-function loadAdmin(): Decision[] | null {
-  try { return latestDecisions([...SOURCE_GROUPS.giustizia_amministrativa.courts], 10); } catch { return null; }
+async function loadAdmin(): Promise<Decision[] | null> {
+  try { return await latestDecisions([...SOURCE_GROUPS.giustizia_amministrativa.courts], 10); }
+  catch (e) { console.error("novità: archivio della giurisprudenza non disponibile:", e instanceof Error ? e.message : e); return null; }
 }
 
 function Ext({ href, children }: { href: string; children: React.ReactNode }) {
@@ -37,7 +38,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 export default async function Page() {
   const series = Object.keys(GU_SERIES) as GuSeries[];
   const feeds = await Promise.all(series.map(loadGu));
-  const admin = loadAdmin();
+  const admin = await loadAdmin();
   return (
     <div className="mx-auto grid max-w-page gap-8 px-4 py-8">
       <div className="grid gap-1">

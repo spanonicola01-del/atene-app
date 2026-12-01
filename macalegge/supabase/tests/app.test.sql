@@ -93,4 +93,23 @@ update playbooks set name = 'Cambiato';
 select pg_temp.check((select name from playbooks) = 'NDA', 'il collega non modifica il playbook del titolare');
 reset role;
 
+-- archivio della giurisprudenza (migrazione 6): lo scrive il ruolo di servizio, lo legge chiunque sia collegato
+set role service_role;
+insert into case_decisions (id, court, seat, decision_type, number, year, dataset, search)
+  values ('corte_costituzionale:2025:1', 'corte_costituzionale', 'Corte costituzionale', 'sentenza', '1', 2025, 'prova', to_tsvector('simple', 'recess'));
+insert into case_headnotes (decision_id, number, text) values ('corte_costituzionale:2025:1', '1', 'massima');
+insert into case_sync_log (source, started_at, added) values ('corte', now(), 1);
+reset role;
+select pg_temp.as_user(:C); set role authenticated;
+select pg_temp.check((select count(*) from case_decisions where search @@ to_tsquery('simple', 'recess:*')) = 1
+  and (select count(*) from case_headnotes) = 1 and (select count(*) from case_sync_log) = 1, 'chi è collegato legge l''archivio della giurisprudenza');
+do $$ begin
+  insert into case_decisions (id, court, seat, decision_type, number, year, dataset) values ('x', 'tar', 'TAR', 'sentenza', '1', 2026, 'falso');
+  raise exception 'FALLITO: decisione inserita da un utente';
+exception when insufficient_privilege then raise notice 'ok  nessun utente scrive nell''archivio della giurisprudenza';
+end $$;
+reset role;
+select pg_temp.check(not has_table_privilege('anon', 'case_decisions', 'select') and not has_table_privilege('anon', 'case_headnotes', 'select'),
+  'senza accesso l''archivio non si legge');
+
 \echo 'Tutte le prove sulle tabelle dell''app sono passate.'

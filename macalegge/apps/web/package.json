@@ -9,7 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
-    "test:pg:run": "vitest run lib/db"
+    "test:pg:run": "vitest run lib/db lib/caselaw/store.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
