@@ -4,7 +4,7 @@
 import type postgres from "postgres";
 import { terms } from "@macalegge/shared";
 import { SOURCE_GROUPS, type Court, type Decision, type Headnote, type SourceGroup } from "./types";
-import type { CodeKey, LawArticle } from "../norms/codes";
+import { emptyCounts, type CodeKey, type LawArticle } from "../norms/codes";
 import { articleBody, articleTerms } from "./db";
 
 type Sql = postgres.Sql;
@@ -123,14 +123,21 @@ export function pgCaseLaw(sql: Sql) {
       return rows.length;
     },
 
+    /** Come la ricerca dell'archivio locale (bm25): ogni parola pesa secondo quanto è rara negli articoli,
+     *  così "truffa" conta più di "reato"; la rubrica (peso A) più del testo; normalizzazione per lunghezza. */
     async searchArticles(query: string, limit = 3): Promise<(LawArticle & { score: number })[]> {
-      const t = articleTerms(query);
+      const t = articleTerms(query).map((x) => `${x}:*`);
       if (!t.length) return [];
-      const q = t.map((x) => `${x}:*`).join(" | ");
-      const rows = await service(sql, (t) => t.unsafe(
-        // rubrica (peso A) più del testo, e normalizzazione per lunghezza: gli articoli lunghi non vincono solo perché lunghi
-        `select id, code, article, heading, path, text, url, nir_id, vigenza, ts_rank('{0.4,0.4,0.4,1.0}', search, to_tsquery('simple', $1), 1) as score
-         from law_articles where search @@ to_tsquery('simple', $1) order by score desc, id limit $2`, [q, limit]));
+      const rows = await service(sql, (tx) => tx.unsafe(`
+        with n as (select count(*)::float8 as total from law_articles),
+        words as (
+          select q, ln(1 + n.total / (1 + (select count(*) from law_articles where search @@ to_tsquery('simple', q)))) as idf
+          from unnest($1::text[]) as q, n
+        )
+        select a.id, a.code, a.article, a.heading, a.path, a.text, a.url, a.nir_id, a.vigenza,
+               sum(w.idf * ts_rank('{0.4,0.4,0.4,1.0}', a.search, to_tsquery('simple', w.q), 1)) as score
+        from law_articles a join words w on a.search @@ to_tsquery('simple', w.q)
+        group by a.id order by score desc, a.id limit $2`, [t, limit]));
       return rows.map((r) => ({ ...(r as unknown as LawArticle), score: -Number(r.score) }));
     },
 
@@ -141,7 +148,7 @@ export function pgCaseLaw(sql: Sql) {
     },
 
     async countArticles(): Promise<Record<CodeKey, number>> {
-      const out = { cost: 0, preleggi: 0, cc: 0, cpc: 0 } as Record<CodeKey, number>;
+      const out = emptyCounts();
       for (const r of await service(sql, (t) => t`select code, count(*)::int as n from law_articles group by code`)) out[r.code as CodeKey] = Number(r.n);
       return out;
     },

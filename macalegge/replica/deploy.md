@@ -99,3 +99,13 @@ scritti ("art. 1571 c.c."), la domanda per argomento trova gli articoli pertinen
 1. Supabase → SQL Editor: eseguire `supabase/migrations/20261201000007_law_articles.sql`.
 2. Impostazioni → Archivio della giurisprudenza → Aggiorna l'archivio (scarica anche i codici; si può ripetere per
    avere le ultime modifiche).
+
+### Altri codici e GDPR (01/12/2026)
+
+Aggiunti dalla stessa collezione "Codici" di Normattiva: codice penale, codice di procedura penale, codice del processo
+amministrativo, codice dei contratti pubblici (d.lgs. 36/2023, senza gli allegati tecnici), codice del consumo, codice
+della privacy; GDPR in italiano da Cellar (Ufficio delle pubblicazioni UE). 6.731 articoli in tutto.
+Riconosciuti anche i riferimenti scritti: "art. 640 c.p.", "art. 309 c.p.p.", "art. 29 c.p.a.", "art. 33 cod. consumo",
+"art. 6 GDPR", "art. 108 d.lgs. 36/2023". Nella ricerca su Postgres le parole rare pesano di più (come nell'archivio locale).
+1. Supabase → SQL Editor: eseguire `supabase/migrations/20261201000008_more_codes.sql`.
+2. Impostazioni → Aggiorna l'archivio.

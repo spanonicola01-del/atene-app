@@ -2,13 +2,13 @@
 // scripts/sync-caselaw.ts e il pulsante nelle Impostazioni. Uno alla volta per server; si può ripetere senza doppioni.
 import { importConi, importCorte, importOpenGA } from "./sources";
 import { countArticles, countByGroup, logSync, replaceArticles, upsertDecisions } from "./store";
-import { importCodes, importCostituzione } from "../norms/codes";
+import { importCodes, importCostituzione, importGdpr } from "../norms/codes";
 import { htmlToPlain } from "../norms/fetch";
 import type { Decision } from "./types";
 
 export const SYNC_SOURCES = ["codici", "corte", "openga", "coni"] as const;
 export type SyncSource = (typeof SYNC_SOURCES)[number];
-const NAMES: Record<SyncSource, string> = { codici: "Costituzione e codici", corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "Collegio di Garanzia CONI" };
+const NAMES: Record<SyncSource, string> = { codici: "Codici, Costituzione e GDPR", corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "Collegio di Garanzia CONI" };
 
 export interface SyncState { running: boolean; started_at: string | null; message: string; error: string | null }
 const g = globalThis as { __macaleggeSync?: SyncState };
@@ -42,15 +42,20 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
     };
     // i codici non dipendono dagli anni: si sostituiscono per intero con il testo vigente
     if (sources.includes("codici")) await step("codici", async () => {
-      // prima i codici (un solo file): si salvano anche se poi la Costituzione non arriva
-      say(`${NAMES.codici}: codice civile e di procedura civile`);
-      let n = await replaceArticles(await importCodes());
+      // ogni parte si salva per conto suo: se una fonte non risponde, le altre restano aggiornate
+      const problems: string[] = [];
+      let n = 0;
+      say(`${NAMES.codici}: codici da Normattiva`);
+      try { n += await replaceArticles(await importCodes()); } catch (e) { problems.push(`codici: ${e instanceof Error ? e.message : e}`); }
+      say(`${NAMES.codici}: GDPR`);
+      try { n += await replaceArticles(await importGdpr()); } catch (e) { problems.push(`GDPR: ${e instanceof Error ? e.message : e}`); }
       // la Costituzione articolo per articolo: si salva quel che arriva, senza togliere quel che c'era già
       say(`${NAMES.codici}: Costituzione`);
       const cost = await importCostituzione(htmlToPlain, 139, (k) => say(`${NAMES.codici}: Costituzione, art. ${k} di 139`));
       n += await replaceArticles(cost.rows, cost.missing.length === 0);
-      if (cost.missing.length) throw new Error(`codici salvati (${n} articoli); Costituzione senza ${cost.missing.length} articoli `
-        + `(${cost.missing.slice(0, 8).join(", ")}${cost.missing.length > 8 ? "…" : ""}): Normattiva non ha risposto, riprova più tardi`);
+      if (cost.missing.length) problems.push(`Costituzione senza ${cost.missing.length} articoli (${cost.missing.slice(0, 8).join(", ")}`
+        + `${cost.missing.length > 8 ? "…" : ""}): Normattiva non ha risposto`);
+      if (problems.length) throw new Error(`salvati ${n} articoli; ${problems.join("; ")}. Riprova più tardi`);
       return n;
     });
     if (sources.includes("corte")) await step("corte", async () => upsertDecisions(await importCorte(years)));
@@ -62,7 +67,7 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
     if (sources.includes("coni")) await step("coni", async () => upsertDecisions(await importConi(years)));
     const c = await countByGroup();
     const a = await countArticles();
-    say(`finito · nell'archivio: ${a.cost + a.preleggi + a.cc + a.cpc} articoli dei codici, ${c.corte_costituzionale} Corte costituzionale, ${c.giustizia_amministrativa} giustizia amministrativa, ${c.giustizia_sportiva} giustizia sportiva`);
+    say(`finito · nell'archivio: ${Object.values(a).reduce((x, y) => x + y, 0)} articoli dei codici, ${c.corte_costituzionale} Corte costituzionale, ${c.giustizia_amministrativa} giustizia amministrativa, ${c.giustizia_sportiva} giustizia sportiva`);
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
   } finally {

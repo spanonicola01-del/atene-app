@@ -4,16 +4,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import type { SyncState } from "@/lib/caselaw/sync";
+import { CODE_LABELS } from "@/lib/norms/code-labels";
 import { caseLawSyncState, startCaseLawSync } from "./caselaw-actions";
 
 export interface CaseLawInfo {
   counts: { corte_costituzionale: number; giustizia_amministrativa: number; giustizia_sportiva: number } | null;
-  articles: { cost: number; preleggi: number; cc: number; cpc: number } | null;
+  articles: Record<string, number> | null;
   last: { source: string; finished_at: string | null; added: number; note: string }[];
 }
 
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "";
-const NAMES: Record<string, string> = { codici: "Costituzione e codici", corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "CONI" };
+const NAMES: Record<string, string> = { codici: "Codici, Costituzione e GDPR", corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "CONI" };
 
 export function CaseLawPanel({ info, initial }: { info: CaseLawInfo; initial: SyncState }) {
   const router = useRouter();
@@ -43,14 +44,19 @@ export function CaseLawPanel({ info, initial }: { info: CaseLawInfo; initial: Sy
           : "L'archivio non è raggiungibile in questo momento."}
       </p>
       {info.articles && (
-        <p className="text-sm">
-          Codici (testo vigente, Normattiva): <strong>{info.articles.cost.toLocaleString("it-IT")}</strong> articoli della Costituzione,{" "}
-          <strong>{(info.articles.cc + info.articles.preleggi).toLocaleString("it-IT")}</strong> del codice civile e preleggi,{" "}
-          <strong>{info.articles.cpc.toLocaleString("it-IT")}</strong> del codice di procedura civile.
-        </p>
+        <div className="grid gap-1 text-sm">
+          <p>Codici (testo vigente, Normattiva; GDPR da EUR-Lex):</p>
+          <ul className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+            {Object.entries(CODE_LABELS).map(([k, l]) => (
+              <li key={k} className="flex justify-between gap-2 border-b border-border py-0.5">
+                <span>{l.name}</span><strong>{(info.articles?.[k] ?? 0).toLocaleString("it-IT")}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <p className="text-sm text-text-muted">
-        Dati aperti ufficiali: codici vigenti da Normattiva; decisioni dell'anno scorso e di quest'anno (Corte costituzionale,
+        Dati aperti ufficiali: codici vigenti da Normattiva, GDPR da EUR-Lex; decisioni dell'anno scorso e di quest'anno (Corte costituzionale,
         OpenGA, CONI). L'aggiornamento dura alcuni minuti e si può ripetere: nulla si duplica.
       </p>
       <div className="flex flex-wrap items-center gap-3">

@@ -3,7 +3,7 @@
 import { openCaseLaw } from "../caselaw/db";
 import { decodeEntities } from "../caselaw/sources";
 import { eurlexUrl, normattivaUrn, urnNir, type EuRef, type ItRef, type NormRef } from "./refs";
-import { articleLabel, CODE_LABELS, type LawArticle } from "./codes";
+import { articleLabel, CODE_LABELS, type CodeKey, type LawArticle } from "./codes";
 
 const NORMATTIVA = "https://api.normattiva.it/t/normattiva.api/bff-opendata/v1/api/v1";
 const SPARQL = "https://publications.europa.eu/webapi/rdf/sparql";
@@ -159,21 +159,53 @@ export function articleHit(a: LawArticle): NormHit {
     url: a.url, passage: a.text.replace(/\s+/g, " ").trim(), vigenza: a.vigenza, full_text_read: true };
 }
 
-/** "art. 41 Cost.", "articolo 3 della Costituzione" -> ["cost:41", "cost:3"] */
-export function constitutionRefs(text: string): string[] {
+// Come si scrive ciascun codice dopo "art. N": "c.p." non deve prendere "c.p.c.", "c.p.p." o "c.p.a.".
+const CODE_RE: [CodeKey, string][] = [
+  ["cost", "Cost(?:ituzione|\\.|\\b)"],
+  ["preleggi", "(?:disp(?:osizioni)?\\.?\\s*prel(?:iminari|\\.)?|preleggi)"],
+  ["cpc", "c\\.\\s?p\\.\\s?c\\.|cod(?:ice)?\\.?\\s+(?:di\\s+)?proc(?:edura|\\.)?\\s+civ(?:ile|\\.)?"],
+  ["cpp", "c\\.\\s?p\\.\\s?p\\.|cod(?:ice)?\\.?\\s+(?:di\\s+)?proc(?:edura|\\.)?\\s+pen(?:ale|\\.)?"],
+  ["cpa", "c\\.\\s?p\\.\\s?a\\.|cod(?:ice)?\\.?\\s+(?:del\\s+)?proc(?:esso|\\.)?\\s+amm(?:inistrativo|\\.)?"],
+  ["cp", "c\\.\\s?p\\.(?!\\s?[cpa]\\.)|cod(?:ice)?\\.?\\s+pen(?:ale|\\.)?"],
+  ["cc", "c\\.\\s?c\\.|cod(?:ice)?\\.?\\s+civ(?:ile|\\.)?"],
+  ["contratti", "d\\.?\\s?lgs\\.?\\s*(?:n\\.\\s*)?36\\s*(?:\\/|del\\s+)\\s*2023|cod(?:ice)?\\.?\\s+(?:dei\\s+)?contratti(?:\\s+pubblici)?"],
+  ["consumo", "cod(?:ice)?\\.?\\s+(?:del\\s+)?cons(?:umo|\\.)"],
+  ["privacy", "d\\.?\\s?lgs\\.?\\s*(?:n\\.\\s*)?196\\s*(?:\\/|del\\s+)\\s*2003|cod(?:ice)?\\.?\\s+(?:della\\s+)?privacy"],
+  ["gdpr", "GDPR|reg(?:olamento|\\.)?\\s*\\(?UE\\)?\\s*(?:n\\.\\s*)?2016\\/679"],
+];
+const ART_NUM = "art(?:icol[oi]|t)?\\.?\\s*(\\d+(?:[-\\s]?(?:bis|ter|quater|quinquies|sexies|septies|octies|novies|decies))?)\\s*,?\\s*"
+  + "(?:(?:comma|par(?:agrafo|\\.)?)\\s*\\d+\\s*,?\\s*)?(?:(?:del|della|dello|dal|dalla|dei|delle)\\s+)?";
+
+/** "art. 41 Cost.", "art. 640 c.p.", "articolo 6 del GDPR", "art. 33 cod. consumo" -> ["cost:41", "cp:640", …] */
+export function codeRefs(text: string): string[] {
   const out = new Set<string>();
-  const re = /art(?:icol[oi]|t)?\.?\s*(\d{1,3})\s*,?\s*(?:comma\s*\d+\s*,?\s*)?(?:della\s+|dalla\s+)?Cost(?:ituzione|\.|\b)/gi;
-  for (let m = re.exec(text); m; m = re.exec(text)) if (Number(m[1]) >= 1 && Number(m[1]) <= 139) out.add(`cost:${Number(m[1])}`);
+  for (const [key, re] of CODE_RE) {
+    const r = new RegExp(`${ART_NUM}(?:${re})`, "gi");
+    for (let m = r.exec(text); m; m = r.exec(text)) out.add(`${key}:${m[1].toLowerCase().replace(/[-\s]/g, "")}`);
+  }
   return [...out];
 }
 
-/** Norme per una domanda, in quest'ordine: riferimenti scritti (Normattiva, EUR-Lex), articoli della Costituzione citati,
- *  articoli dei codici più pertinenti nell'archivio; atti UE per parole del titolo solo se non c'è nessun riferimento. */
+/** Norme per una domanda, in quest'ordine: articoli dei codici citati e presenti nell'archivio (testo completo, senza rete),
+ *  altri riferimenti scritti (Normattiva, EUR-Lex), articoli dei codici più pertinenti per argomento;
+ *  atti UE per parole del titolo solo se non c'è nessun riferimento. */
 export async function findNorms(question: string, refs: NormRef[]): Promise<{ hits: NormHit[]; errors: string[] }> {
   const errors: string[] = [];
   const hits: NormHit[] = [];
   const add = (h: NormHit) => { if (!hits.some((x) => x.id === h.id)) hits.push(h); };
+  const store = await import("../caselaw/store").catch(() => null);
+  const cited = codeRefs(question);
+  try {
+    if (store && cited.length) {
+      const found = await store.getArticles(cited);
+      for (const id of cited) { const a = found.find((x) => x.id === id); if (a) add(articleHit(a)); }
+    }
+  } catch (e) { console.error("archivio dei codici non disponibile:", e instanceof Error ? e.message : e); }
   for (const r of refs.slice(0, 4)) {
+    // già preso dall'archivio con il testo completo: non serve chiederlo di nuovo
+    const id = r.system === "it" ? (r.date ? `it:${urnNir(r.kind, r.date, r.number, r.article, r.annex)}` : null) : `eu:${r.celex}${r.article ? `:${r.article}` : ""}`;
+    const known = !!id && hits.some((h) => h.id === id);
+    if (known) continue;
     try {
       const h = r.system === "it" ? await normattiva(r) : await eurlex(r);
       if (h) add(h); else errors.push(`${r.label}: non trovato`);
@@ -182,10 +214,7 @@ export async function findNorms(question: string, refs: NormRef[]): Promise<{ hi
     }
   }
   try {
-    const { getArticles, searchArticles } = await import("../caselaw/store");
-    const cited = constitutionRefs(question);
-    for (const a of await getArticles(cited)) add(articleHit(a));
-    for (const a of await searchArticles(question, refs.length || cited.length ? 2 : 3)) add(articleHit(a));
+    if (store) for (const a of await store.searchArticles(question, refs.length || cited.length ? 2 : 3)) add(articleHit(a));
   } catch (e) { console.error("archivio dei codici non disponibile:", e instanceof Error ? e.message : e); }
   if (!refs.length) {
     try { for (const h of await eurlexSearch(question)) add(h); } catch (e) { errors.push(`EUR-Lex: ${e instanceof Error ? e.message : "errore"}`); }

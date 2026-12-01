@@ -6,12 +6,12 @@ export async function chatSources(readyDocs: number): Promise<SourceInfo[]> {
   let c = { corte_costituzionale: 0, giustizia_amministrativa: 0, giustizia_sportiva: 0 };
   let articles = 0;
   try { c = await countByGroup(); } catch (e) { console.error("indice giurisprudenza non disponibile:", e); }
-  try { const a = await countArticles(); articles = a.cost + a.preleggi + a.cc + a.cpc; } catch { /* resta la consultazione al momento */ }
+  try { articles = Object.values(await countArticles()).reduce((x, y) => x + y, 0); } catch { /* resta la consultazione al momento */ }
   return [
     { key: "docs", label: "Documenti della pratica", count: readyDocs, unit: "documenti pronti" },
     articles
       ? { key: "normativa", label: "Leggi e regolamenti", count: articles, unit: "articoli dei codici",
-          note: "Costituzione, codice civile e di procedura civile per argomento; altre leggi e atti UE se scrivi il riferimento" }
+          note: "Costituzione, codici civile, penale, di procedura, del processo amministrativo, contratti pubblici, consumo, privacy e GDPR per argomento; altre leggi e atti UE se scrivi il riferimento" }
       : { key: "normativa", label: "Leggi e regolamenti", count: -1, unit: "", note: "Normattiva ed EUR-Lex, consultati al momento: scrivi il riferimento, es. art. 1571 c.c." },
     { key: "corte_costituzionale", label: "Corte costituzionale", count: c.corte_costituzionale, unit: "pronunce", note: "testo integrale" },
     { key: "giustizia_amministrativa", label: "Giustizia amministrativa", count: c.giustizia_amministrativa, unit: "provvedimenti", note: "TAR, CdS, CGARS: dati di riepilogo" },

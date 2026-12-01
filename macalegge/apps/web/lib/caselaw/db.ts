@@ -6,7 +6,7 @@ import fs from "node:fs";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { terms } from "@macalegge/shared";
 import { SOURCE_GROUPS, type Court, type Decision, type Headnote, type SourceGroup } from "./types";
-import type { CodeKey, LawArticle } from "../norms/codes";
+import { emptyCounts, type CodeKey, type LawArticle } from "../norms/codes";
 
 export * from "./types";
 
@@ -159,7 +159,7 @@ export function getArticles(ids: string[], conn = openCaseLaw()): LawArticle[] {
 }
 
 export function countArticles(conn = openCaseLaw()): Record<CodeKey, number> {
-  const out = { cost: 0, preleggi: 0, cc: 0, cpc: 0 } as Record<CodeKey, number>;
+  const out = emptyCounts();
   for (const r of conn.prepare("select code, count(*) as n from law_articles group by code").all() as { code: CodeKey; n: number }[]) out[r.code] = Number(r.n);
   return out;
 }

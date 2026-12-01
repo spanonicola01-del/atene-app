@@ -55,7 +55,7 @@ describe(`archivio della giurisprudenza (${PG ? "Postgres" : "file locale"})`, (
       art("cc", "9999", "Da togliere", "testo"), art("cost", "41", null, "L'iniziativa economica privata è libera.")]);
     await store.replaceArticles([art("cc", "1575", "Obbligazioni principali del locatore", "Il locatore deve consegnare la cosa."),
       art("cc", "2043", "Risarcimento per fatto illecito", "Qualunque fatto doloso o colposo.")]);
-    expect(await store.countArticles()).toEqual({ cost: 1, preleggi: 0, cc: 2, cpc: 0 });
+    expect(await store.countArticles()).toMatchObject({ cost: 1, preleggi: 0, cc: 2, cpc: 0, gdpr: 0 });
     expect((await store.searchArticles("quali obblighi ha il locatore?", 3)).map((a) => a.id)).toEqual(["cc:1575"]);
     expect((await store.searchArticles("iniziativa economica", 3))[0].id).toBe("cost:41");
     expect((await store.getArticles(["cost:41", "cc:9999"])).map((a) => a.id)).toEqual(["cost:41"]);
