@@ -111,9 +111,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Codice civile, preleggi e codice di procedura civile, testo vigente (collezione "Codici", ~9 MB compressa). */
 export async function importCodes(): Promise<LawArticle[]> {
-  const r = await fetch(`${API}/collections/download/collection-preconfezionata?nome=Codici&formato=JSON&formatoRichiesta=V`,
-    { headers: { "user-agent": UA }, signal: AbortSignal.timeout(300_000) });
-  if (!r.ok) throw new Error(`Normattiva, collezione Codici: HTTP ${r.status}`);
+  const url = `${API}/collections/download/collection-preconfezionata?nome=Codici&formato=JSON&formatoRichiesta=V`;
+  let r: Response | null = null;
+  for (let i = 0; i < 3 && !r?.ok; i++) {
+    if (i) await sleep(3000 * i);
+    try { r = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(300_000) }); } catch (e) { if (i === 2) throw e; }
+  }
+  if (!r?.ok) throw new Error(`Normattiva, collezione Codici: HTTP ${r?.status ?? "nessuna risposta"}`);
   const folders = new Set(CODE_DEFS.map((d) => d.folder));
   const files = unzipSync(new Uint8Array(await r.arrayBuffer()), { filter: (f) => [...folders].some((x) => f.name.startsWith(x)) && f.name.endsWith(".json") });
   const out: LawArticle[] = [];
@@ -127,21 +131,41 @@ export async function importCodes(): Promise<LawArticle[]> {
 }
 
 /** Costituzione, articoli 1-139 (le disposizioni transitorie e finali restano consultabili su Normattiva). */
-export async function importCostituzione(htmlToPlain: (h: string) => string, articles = 139): Promise<LawArticle[]> {
+/** Una richiesta a Normattiva con nuovi tentativi sugli errori momentanei (5xx, rete), con attese crescenti. */
+async function postWithRetry(url: string, body: unknown, tries = 4): Promise<Response> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "user-agent": UA },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+      if (r.ok || r.status < 500) return r;
+      last = new Error(`HTTP ${r.status}`);
+    } catch (e) { last = e; }
+    await sleep(1000 * 2 ** i);
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
+/** Costituzione, articoli 1-139 (le disposizioni transitorie e finali restano consultabili su Normattiva).
+ *  Un articolo che non arriva nemmeno dopo i nuovi tentativi si salta (`missing`), senza perdere gli altri. */
+export async function importCostituzione(htmlToPlain: (h: string) => string, articles = 139): Promise<{ rows: LawArticle[]; missing: number[] }> {
   const out: LawArticle[] = [];
+  const missing: number[] = [];
   for (let n = 1; n <= articles; n++) {
     const urn = `${COST_URN}~art${n}`;
-    const r = await fetch(`${API}/atto/dettaglio-atto-urn`, {
-      method: "POST", headers: { "content-type": "application/json", "user-agent": UA },
-      body: JSON.stringify({ urn }), signal: AbortSignal.timeout(20_000),
-    });
-    if (!r.ok) throw new Error(`Costituzione, art. ${n}: HTTP ${r.status}`);
-    const a = ((await r.json()) as { data?: { atto?: { articoloHtml?: string; articoloDataInizioVigenza?: string } } }).data?.atto;
+    let a: { articoloHtml?: string; articoloDataInizioVigenza?: string } | undefined;
+    try {
+      const r = await postWithRetry(`${API}/atto/dettaglio-atto-urn`, { urn });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      a = ((await r.json()) as { data?: { atto?: typeof a } }).data?.atto;
+    } catch { missing.push(n); continue; }
     const text = cleanArticle(htmlToPlain(a?.articoloHtml ?? ""));
     const v = a?.articoloDataInizioVigenza;
     if (text && !isRepealed(text)) out.push({ id: `cost:${n}`, code: "cost", article: String(n), heading: null, path: null, text,
       url: N2LS + urn, nir_id: `it:${urn}`, vigenza: v && /^\d{8}$/.test(v) ? `in vigore dal ${v.slice(6, 8)}/${v.slice(4, 6)}/${v.slice(0, 4)}` : null });
     await sleep(250);
   }
-  return out;
+  // se mancano troppi articoli Normattiva non sta rispondendo: meglio tenere la Costituzione già in archivio
+  if (missing.length > 10) throw new Error(`Costituzione: ${missing.length} articoli non raggiungibili su Normattiva, riprova più tardi`);
+  return { rows: out, missing };
 }

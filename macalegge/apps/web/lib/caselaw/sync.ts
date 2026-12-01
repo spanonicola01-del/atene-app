@@ -46,7 +46,8 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
       const codes = await importCodes();
       say(`${NAMES.codici}: Costituzione`);
       const cost = await importCostituzione(htmlToPlain);
-      return replaceArticles([...codes, ...cost]);
+      if (cost.missing.length) say(`${NAMES.codici}: Costituzione senza gli art. ${cost.missing.join(", ")} (Normattiva non ha risposto): riprova più tardi`);
+      return replaceArticles([...codes, ...cost.rows]);
     });
     if (sources.includes("corte")) await step("corte", async () => upsertDecisions(await importCorte(years)));
     if (sources.includes("openga")) await step("openga", async () => {
