@@ -1,9 +1,11 @@
 // Copia l'archivio locale della giurisprudenza (.data/caselaw.db) nel database di DATABASE_URL.
 // Serve alle prove su Postgres e a riempire un database senza riscaricare tutto dalle fonti.
+// Copia anche tutti gli articoli dei codici, se ci sono.
 // Uso: npx tsx scripts/caselaw-to-db.ts [--courts corte_costituzionale,tar] [--file percorso/caselaw.db]
 import path from "node:path";
 import { openCaseLaw } from "../lib/caselaw/db";
-import { caseLawLocation, countByGroup, upsertDecisions } from "../lib/caselaw/store";
+import { caseLawLocation, countArticles, countByGroup, replaceArticles, upsertDecisions } from "../lib/caselaw/store";
+import type { LawArticle } from "../lib/norms/codes";
 import type { Decision, Headnote } from "../lib/caselaw/types";
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : null; };
@@ -21,7 +23,9 @@ async function main() {
   }
   for (const d of rows) if (d.court === "corte_costituzionale") d.headnotes = notes.get(d.id) ?? [];
   await upsertDecisions(rows);
-  console.log(`copiate ${rows.length} decisioni · nel database:`, await countByGroup());
+  const articles = src.prepare("select * from law_articles").all() as unknown as LawArticle[];
+  if (articles.length) await replaceArticles(articles);
+  console.log(`copiate ${rows.length} decisioni e ${articles.length} articoli · nel database:`, await countByGroup(), await countArticles());
   process.exit();
 }
 

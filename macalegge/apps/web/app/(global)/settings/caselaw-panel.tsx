@@ -8,11 +8,12 @@ import { caseLawSyncState, startCaseLawSync } from "./caselaw-actions";
 
 export interface CaseLawInfo {
   counts: { corte_costituzionale: number; giustizia_amministrativa: number; giustizia_sportiva: number } | null;
+  articles: { cost: number; preleggi: number; cc: number; cpc: number } | null;
   last: { source: string; finished_at: string | null; added: number; note: string }[];
 }
 
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "";
-const NAMES: Record<string, string> = { corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "CONI" };
+const NAMES: Record<string, string> = { codici: "Costituzione e codici", corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "CONI" };
 
 export function CaseLawPanel({ info, initial }: { info: CaseLawInfo; initial: SyncState }) {
   const router = useRouter();
@@ -41,9 +42,16 @@ export function CaseLawPanel({ info, initial }: { info: CaseLawInfo; initial: Sy
           <strong>{c.giustizia_sportiva.toLocaleString("it-IT")}</strong> decisioni della giustizia sportiva.</>
           : "L'archivio non è raggiungibile in questo momento."}
       </p>
+      {info.articles && (
+        <p className="text-sm">
+          Codici (testo vigente, Normattiva): <strong>{info.articles.cost.toLocaleString("it-IT")}</strong> articoli della Costituzione,{" "}
+          <strong>{(info.articles.cc + info.articles.preleggi).toLocaleString("it-IT")}</strong> del codice civile e preleggi,{" "}
+          <strong>{info.articles.cpc.toLocaleString("it-IT")}</strong> del codice di procedura civile.
+        </p>
+      )}
       <p className="text-sm text-text-muted">
-        Dati aperti ufficiali dell'anno scorso e di quest'anno (Corte costituzionale, OpenGA, CONI). L'aggiornamento dura
-        alcuni minuti e si può ripetere: le decisioni già presenti non si duplicano.
+        Dati aperti ufficiali: codici vigenti da Normattiva; decisioni dell'anno scorso e di quest'anno (Corte costituzionale,
+        OpenGA, CONI). L'aggiornamento dura alcuni minuti e si può ripetere: nulla si duplica.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="secondary" disabled={s.running || pending}
@@ -66,7 +74,7 @@ export function CaseLawPanel({ info, initial }: { info: CaseLawInfo; initial: Sy
           {info.last.map((l, i) => (
             <li key={i} className="flex items-center gap-2">
               <Database className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {when(l.finished_at)} · {NAMES[l.source] ?? l.source} · {l.note.startsWith("non riuscito") ? l.note : `${l.added.toLocaleString("it-IT")} decisioni`}
+              {when(l.finished_at)} · {NAMES[l.source] ?? l.source} · {l.note.startsWith("non riuscito") ? l.note : `${l.added.toLocaleString("it-IT")} ${l.source === "codici" ? "articoli" : "decisioni"}`}
             </li>
           ))}
         </ul>

@@ -1,12 +1,14 @@
 // Aggiornamento dell'archivio della giurisprudenza dalle fonti ufficiali (dati aperti). Lo usano lo script
 // scripts/sync-caselaw.ts e il pulsante nelle Impostazioni. Uno alla volta per server; si può ripetere senza doppioni.
 import { importConi, importCorte, importOpenGA } from "./sources";
-import { countByGroup, logSync, upsertDecisions } from "./store";
+import { countArticles, countByGroup, logSync, replaceArticles, upsertDecisions } from "./store";
+import { importCodes, importCostituzione } from "../norms/codes";
+import { htmlToPlain } from "../norms/fetch";
 import type { Decision } from "./types";
 
-export const SYNC_SOURCES = ["corte", "openga", "coni"] as const;
+export const SYNC_SOURCES = ["codici", "corte", "openga", "coni"] as const;
 export type SyncSource = (typeof SYNC_SOURCES)[number];
-const NAMES: Record<SyncSource, string> = { corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "Collegio di Garanzia CONI" };
+const NAMES: Record<SyncSource, string> = { codici: "Costituzione e codici", corte: "Corte costituzionale", openga: "Giustizia amministrativa", coni: "Collegio di Garanzia CONI" };
 
 export interface SyncState { running: boolean; started_at: string | null; message: string; error: string | null }
 const g = globalThis as { __macaleggeSync?: SyncState };
@@ -29,8 +31,8 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
       say(`${NAMES[src]}: scaricamento`);
       try {
         const n = await fn();
-        await logSync(src, started, n, years.join(","));
-        say(`${NAMES[src]}: ${n} decisioni (${years.join(", ")})`);
+        await logSync(src, started, n, src === "codici" ? "articoli" : years.join(","));
+        say(src === "codici" ? `${NAMES[src]}: ${n} articoli (testo vigente)` : `${NAMES[src]}: ${n} decisioni (${years.join(", ")})`);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         errors.push(`${NAMES[src]}: ${msg}`);
@@ -38,6 +40,14 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
         say(`${NAMES[src]}: non riuscito: ${msg}`);
       }
     };
+    // i codici non dipendono dagli anni: si sostituiscono per intero con il testo vigente
+    if (sources.includes("codici")) await step("codici", async () => {
+      say(`${NAMES.codici}: codice civile e di procedura civile`);
+      const codes = await importCodes();
+      say(`${NAMES.codici}: Costituzione`);
+      const cost = await importCostituzione(htmlToPlain);
+      return replaceArticles([...codes, ...cost]);
+    });
     if (sources.includes("corte")) await step("corte", async () => upsertDecisions(await importCorte(years)));
     if (sources.includes("openga")) await step("openga", async () => {
       let n = 0;
@@ -46,7 +56,8 @@ export async function runSync(sources: SyncSource[] = [...SYNC_SOURCES], years =
     });
     if (sources.includes("coni")) await step("coni", async () => upsertDecisions(await importConi(years)));
     const c = await countByGroup();
-    say(`finito · nell'archivio: ${c.corte_costituzionale} Corte costituzionale, ${c.giustizia_amministrativa} giustizia amministrativa, ${c.giustizia_sportiva} giustizia sportiva`);
+    const a = await countArticles();
+    say(`finito · nell'archivio: ${a.cost + a.preleggi + a.cc + a.cpc} articoli dei codici, ${c.corte_costituzionale} Corte costituzionale, ${c.giustizia_amministrativa} giustizia amministrativa, ${c.giustizia_sportiva} giustizia sportiva`);
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
   } finally {

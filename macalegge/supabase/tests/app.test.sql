@@ -109,6 +109,19 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok  nessun utente scrive nell''archivio della giurisprudenza';
 end $$;
 reset role;
+set role service_role;
+insert into law_articles (id, code, article, text, url, nir_id, search) values ('cc:1575', 'cc', '1575', 'Il locatore deve', 'https://x', 'it:x', to_tsvector('simple', 'locat'));
+reset role;
+select pg_temp.as_user(:C); set role authenticated;
+select pg_temp.check((select count(*) from law_articles where search @@ to_tsquery('simple', 'locat:*')) = 1, 'chi è collegato legge gli articoli dei codici');
+do $$ begin
+  update law_articles set text = 'falso';
+  if exists (select 1 from law_articles where text = 'falso') then raise exception 'FALLITO: articolo modificato da un utente'; end if;
+  raise exception 'FALLITO: nessun errore';
+exception when insufficient_privilege then raise notice 'ok  nessun utente modifica gli articoli dei codici';
+end $$;
+reset role;
+select pg_temp.check(not has_table_privilege('anon', 'law_articles', 'select'), 'senza accesso gli articoli non si leggono');
 select pg_temp.check(not has_table_privilege('anon', 'case_decisions', 'select') and not has_table_privilege('anon', 'case_headnotes', 'select'),
   'senza accesso l''archivio non si legge');
 

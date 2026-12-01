@@ -4,6 +4,7 @@ import { databaseSql } from "../db";
 import * as local from "./db";
 import type { Court, Decision, Headnote, SourceGroup } from "./types";
 import type { SyncEntry } from "./pg";
+import type { CodeKey, LawArticle } from "../norms/codes";
 
 export * from "./types";
 export type { SyncEntry };
@@ -48,4 +49,22 @@ export async function logSync(source: string, started: string, added: number, no
 export async function lastSyncs(limit = 5): Promise<SyncEntry[]> {
   const p = await pg();
   return p ? p.lastSyncs(limit) : local.lastSyncs(limit);
+}
+
+// articoli dei codici
+export async function replaceArticles(rows: LawArticle[]): Promise<number> {
+  const p = await pg();
+  return p ? p.replaceArticles(rows) : local.replaceArticles(rows);
+}
+export async function searchArticles(query: string, limit = 3): Promise<(LawArticle & { score: number })[]> {
+  const p = await pg();
+  return p ? p.searchArticles(query, limit) : local.searchArticles(query, limit);
+}
+export async function getArticles(ids: string[]): Promise<LawArticle[]> {
+  const p = await pg();
+  return p ? p.getArticles(ids) : local.getArticles(ids);
+}
+export async function countArticles(): Promise<Record<CodeKey, number>> {
+  const p = await pg();
+  return p ? p.countArticles() : local.countArticles();
 }

@@ -5,12 +5,12 @@ import { authEnabled } from "@/lib/auth/config";
 import { currentUser, supabaseServer } from "@/lib/auth/server";
 import { TeamPanel, type Person } from "./team-panel";
 import { CaseLawPanel, type CaseLawInfo } from "./caselaw-panel";
-import { countByGroup, lastSyncs } from "@/lib/caselaw/store";
+import { countArticles, countByGroup, lastSyncs } from "@/lib/caselaw/store";
 import { syncState } from "@/lib/caselaw/sync";
 
 async function caseLawInfo(): Promise<CaseLawInfo> {
-  try { return { counts: await countByGroup(), last: await lastSyncs(6) }; }
-  catch (e) { console.error("archivio della giurisprudenza non disponibile:", e instanceof Error ? e.message : e); return { counts: null, last: [] }; }
+  try { return { counts: await countByGroup(), articles: await countArticles().catch(() => null), last: await lastSyncs(6) }; }
+  catch (e) { console.error("archivio della giurisprudenza non disponibile:", e instanceof Error ? e.message : e); return { counts: null, articles: null, last: [] }; }
 }
 
 export const metadata = { title: "Impostazioni" };

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import type { DatabaseSync as DB } from "node:sqlite";
 import { terms } from "@macalegge/shared";
 import { SOURCE_GROUPS, type Court, type Decision, type Headnote, type SourceGroup } from "./types";
+import type { CodeKey, LawArticle } from "../norms/codes";
 
 export * from "./types";
 
@@ -29,6 +30,9 @@ export function openCaseLaw(file?: string): DB {
     create table if not exists sync_log (source text, started_at text, finished_at text, added integer, note text);
     create table if not exists norms_cache (key text primary key, json text not null, fetched_at text not null);
     create table if not exists headnotes (decision_id text not null, number text not null, title text, text text not null, primary key (decision_id, number));
+    create table if not exists law_articles (id text primary key, code text not null, article text not null, heading text, path text,
+      text text not null, url text not null, nir_id text not null, vigenza text);
+    create virtual table if not exists law_search using fts5(id unindexed, head, body, tokenize = "unicode61 remove_diacritics 2");
   `);
   if (!file) db = conn;
   return conn;
@@ -108,4 +112,52 @@ export function latestDecisions(courts: Court[], limit = 10, conn = openCaseLaw(
 
 export function lastSyncs(limit = 5, conn = openCaseLaw()): { source: string; started_at: string; finished_at: string | null; added: number; note: string }[] {
   return conn.prepare("select source, started_at, finished_at, added, note from sync_log order by rowid desc limit ?").all(limit) as never;
+}
+
+// ------------------------------------------------------------------ articoli dei codici (testo vigente da Normattiva)
+/** Testo indicizzato di un articolo, in due parti: la rubrica (dice di cosa parla l'articolo, pesa di più) e il resto. */
+export function articleBody(a: LawArticle): { head: string; body: string } {
+  return { head: terms(a.heading ?? "").join(" "), body: terms([a.path, a.text].filter(Boolean).join(" ")).join(" ") };
+}
+const HEAD_WEIGHT = 8;
+const ART_COLS = ["id", "code", "article", "heading", "path", "text", "url", "nir_id", "vigenza"] as const;
+
+/** Sostituisce tutti gli articoli dei codici presenti in `rows` (gli abrogati nel frattempo spariscono). */
+export function replaceArticles(rows: LawArticle[], conn = openCaseLaw()): number {
+  const codes = [...new Set(rows.map((r) => r.code))];
+  const ins = conn.prepare(`insert or replace into law_articles (${ART_COLS.join(",")}) values (${ART_COLS.map(() => "?").join(",")})`);
+  const fts = conn.prepare("insert into law_search (id, head, body) values (?, ?, ?)");
+  conn.exec("begin");
+  try {
+    for (const c of codes) {
+      conn.prepare("delete from law_search where id in (select id from law_articles where code = ?)").run(c);
+      conn.prepare("delete from law_articles where code = ?").run(c);
+    }
+    for (const a of rows) { const b = articleBody(a); ins.run(...ART_COLS.map((c) => a[c] ?? null)); fts.run(a.id, b.head, b.body); }
+    conn.exec("commit");
+  } catch (e) { conn.exec("rollback"); throw e; }
+  return rows.length;
+}
+
+/** Radici della domanda per gli articoli, accorciate a 6 lettere: "obblighi" (obbligh) trova anche "obbligazioni". */
+export function articleTerms(query: string): string[] {
+  return [...new Set(terms(query).filter((t) => /^[a-z0-9]+$/.test(t)).map((t) => t.slice(0, 6)))];
+}
+
+export function searchArticles(query: string, limit = 3, conn = openCaseLaw()): (LawArticle & { score: number })[] {
+  const q = articleTerms(query);
+  if (!q.length) return [];
+  return conn.prepare(`select a.*, bm25(law_search, 0, ${HEAD_WEIGHT}, 1) as score from law_search join law_articles a on a.id = law_search.id
+    where law_search match ? order by score limit ?`).all(q.map((t) => `${t}*`).join(" OR "), limit) as unknown as (LawArticle & { score: number })[];
+}
+
+export function getArticles(ids: string[], conn = openCaseLaw()): LawArticle[] {
+  if (!ids.length) return [];
+  return conn.prepare(`select * from law_articles where id in (${ids.map(() => "?").join(",")})`).all(...ids) as unknown as LawArticle[];
+}
+
+export function countArticles(conn = openCaseLaw()): Record<CodeKey, number> {
+  const out = { cost: 0, preleggi: 0, cc: 0, cpc: 0 } as Record<CodeKey, number>;
+  for (const r of conn.prepare("select code, count(*) as n from law_articles group by code").all() as { code: CodeKey; n: number }[]) out[r.code] = Number(r.n);
+  return out;
 }

@@ -4,6 +4,8 @@
 import type postgres from "postgres";
 import { terms } from "@macalegge/shared";
 import { SOURCE_GROUPS, type Court, type Decision, type Headnote, type SourceGroup } from "./types";
+import type { CodeKey, LawArticle } from "../norms/codes";
+import { articleBody, articleTerms } from "./db";
 
 type Sql = postgres.Sql;
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -99,6 +101,48 @@ export function pgCaseLaw(sql: Sql) {
         });
       }
       return rows.length;
+    },
+
+    /** Sostituisce gli articoli dei codici presenti in `rows`, in una sola transazione (chi legge non vede mai un codice a metà). */
+    async replaceArticles(rows: LawArticle[], batch = 500): Promise<number> {
+      const codes = [...new Set(rows.map((r) => r.code))];
+      await service(sql, async (t) => {
+        await t`delete from law_articles where code = any(${codes})`;
+        for (let i = 0; i < rows.length; i += batch) {
+          const data = rows.slice(i, i + batch).map((a) => ({ ...a, ...articleBody(a) }));
+          await t.unsafe(`
+            insert into law_articles (id, code, article, heading, path, text, url, nir_id, vigenza, search, updated_at)
+            select r.id, r.code, r.article, r.heading, r.path, r.text, r.url, r.nir_id, r.vigenza,
+                   setweight(to_tsvector('simple', coalesce(r.head, '')), 'A') || setweight(to_tsvector('simple', coalesce(r.body, '')), 'D'), now()
+            from jsonb_to_recordset(($1::text)::jsonb) as r(id text, code text, article text, heading text, path text, text text,
+              url text, nir_id text, vigenza text, head text, body text)
+            on conflict (id) do nothing`, [JSON.stringify(data)]);
+        }
+      });
+      return rows.length;
+    },
+
+    async searchArticles(query: string, limit = 3): Promise<(LawArticle & { score: number })[]> {
+      const t = articleTerms(query);
+      if (!t.length) return [];
+      const q = t.map((x) => `${x}:*`).join(" | ");
+      const rows = await service(sql, (t) => t.unsafe(
+        // rubrica (peso A) più del testo, e normalizzazione per lunghezza: gli articoli lunghi non vincono solo perché lunghi
+        `select id, code, article, heading, path, text, url, nir_id, vigenza, ts_rank('{0.4,0.4,0.4,1.0}', search, to_tsquery('simple', $1), 1) as score
+         from law_articles where search @@ to_tsquery('simple', $1) order by score desc, id limit $2`, [q, limit]));
+      return rows.map((r) => ({ ...(r as unknown as LawArticle), score: -Number(r.score) }));
+    },
+
+    async getArticles(ids: string[]): Promise<LawArticle[]> {
+      if (!ids.length) return [];
+      const rows = await service(sql, (t) => t`select id, code, article, heading, path, text, url, nir_id, vigenza from law_articles where id = any(${ids})`);
+      return rows as unknown as LawArticle[];
+    },
+
+    async countArticles(): Promise<Record<CodeKey, number>> {
+      const out = { cost: 0, preleggi: 0, cc: 0, cpc: 0 } as Record<CodeKey, number>;
+      for (const r of await service(sql, (t) => t`select code, count(*)::int as n from law_articles group by code`)) out[r.code as CodeKey] = Number(r.n);
+      return out;
     },
 
     async logSync(source: string, started: string, added: number, note = "") {

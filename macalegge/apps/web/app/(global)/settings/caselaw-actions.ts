@@ -15,7 +15,7 @@ async function isAdmin(): Promise<boolean> {
 export async function startCaseLawSync(): Promise<{ error: string | null }> {
   if (!(await isAdmin())) return { error: "Solo gli amministratori dello studio possono aggiornare l'archivio." };
   if (syncState().running) return { error: null };
-  void runSync([...["corte", "openga", "coni"] as const], undefined, (m) => console.log("archivio giurisprudenza:", m))
+  void runSync(undefined, undefined, (m) => console.log("archivio giurisprudenza:", m))
     .catch((e) => console.error("archivio giurisprudenza: aggiornamento non riuscito:", e));
   revalidatePath("/settings");
   return { error: null };

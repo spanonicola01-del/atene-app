@@ -3,6 +3,7 @@
 import { openCaseLaw } from "../caselaw/db";
 import { decodeEntities } from "../caselaw/sources";
 import { eurlexUrl, normattivaUrn, urnNir, type EuRef, type ItRef, type NormRef } from "./refs";
+import { articleLabel, CODE_LABELS, type LawArticle } from "./codes";
 
 const NORMATTIVA = "https://api.normattiva.it/t/normattiva.api/bff-opendata/v1/api/v1";
 const SPARQL = "https://publications.europa.eu/webapi/rdf/sparql";
@@ -152,20 +153,42 @@ async function titleSearch(words: string[], limit: number): Promise<NormHit[]> {
   return res ?? [];
 }
 
-/** Norme per una domanda: prima i riferimenti scritti, poi (se non ce ne sono) gli atti UE per parole del titolo. */
+/** Articolo dell'archivio dei codici come fonte citabile. */
+export function articleHit(a: LawArticle): NormHit {
+  return { id: a.nir_id, title: `art. ${articleLabel(a.article)} ${CODE_LABELS[a.code].short}${a.heading ? ` (${a.heading})` : ""}`,
+    url: a.url, passage: a.text.replace(/\s+/g, " ").trim(), vigenza: a.vigenza, full_text_read: true };
+}
+
+/** "art. 41 Cost.", "articolo 3 della Costituzione" -> ["cost:41", "cost:3"] */
+export function constitutionRefs(text: string): string[] {
+  const out = new Set<string>();
+  const re = /art(?:icol[oi]|t)?\.?\s*(\d{1,3})\s*,?\s*(?:comma\s*\d+\s*,?\s*)?(?:della\s+|dalla\s+)?Cost(?:ituzione|\.|\b)/gi;
+  for (let m = re.exec(text); m; m = re.exec(text)) if (Number(m[1]) >= 1 && Number(m[1]) <= 139) out.add(`cost:${Number(m[1])}`);
+  return [...out];
+}
+
+/** Norme per una domanda, in quest'ordine: riferimenti scritti (Normattiva, EUR-Lex), articoli della Costituzione citati,
+ *  articoli dei codici più pertinenti nell'archivio; atti UE per parole del titolo solo se non c'è nessun riferimento. */
 export async function findNorms(question: string, refs: NormRef[]): Promise<{ hits: NormHit[]; errors: string[] }> {
   const errors: string[] = [];
   const hits: NormHit[] = [];
+  const add = (h: NormHit) => { if (!hits.some((x) => x.id === h.id)) hits.push(h); };
   for (const r of refs.slice(0, 4)) {
     try {
       const h = r.system === "it" ? await normattiva(r) : await eurlex(r);
-      if (h) hits.push(h); else errors.push(`${r.label}: non trovato`);
+      if (h) add(h); else errors.push(`${r.label}: non trovato`);
     } catch (e) {
       errors.push(`${r.label}: ${e instanceof Error ? e.message : "errore"}`);
     }
   }
+  try {
+    const { getArticles, searchArticles } = await import("../caselaw/store");
+    const cited = constitutionRefs(question);
+    for (const a of await getArticles(cited)) add(articleHit(a));
+    for (const a of await searchArticles(question, refs.length || cited.length ? 2 : 3)) add(articleHit(a));
+  } catch (e) { console.error("archivio dei codici non disponibile:", e instanceof Error ? e.message : e); }
   if (!refs.length) {
-    try { hits.push(...(await eurlexSearch(question))); } catch (e) { errors.push(`EUR-Lex: ${e instanceof Error ? e.message : "errore"}`); }
+    try { for (const h of await eurlexSearch(question)) add(h); } catch (e) { errors.push(`EUR-Lex: ${e instanceof Error ? e.message : "errore"}`); }
   }
   return { hits, errors };
 }

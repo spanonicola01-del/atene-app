@@ -89,3 +89,13 @@ Prima stava in un file sul disco del server, che il piano gratuito di Render non
 
 Misure in locale: archivio completo di due anni (55.190 decisioni) = 118 MB nel database, ricerca 22 ms;
 aggiornamento entro 256 MB di memoria (Render Free ne ha 512).
+
+### Codici nell'archivio (01/12/2026)
+
+Costituzione (art. 1-139), preleggi, codice civile e codice di procedura civile, testo vigente da Normattiva Open Data
+(CC BY 4.0): la collezione ufficiale "Codici" (un file JSON di ~9 MB) più la Costituzione articolo per articolo.
+Gli articoli abrogati si scartano; 4.169 articoli in tutto. Servono alla fonte "Leggi e regolamenti": oltre ai riferimenti
+scritti ("art. 1571 c.c."), la domanda per argomento trova gli articoli pertinenti ("obblighi del locatore" → art. 1575 c.c.).
+1. Supabase → SQL Editor: eseguire `supabase/migrations/20261201000007_law_articles.sql`.
+2. Impostazioni → Archivio della giurisprudenza → Aggiorna l'archivio (scarica anche i codici; si può ripetere per
+   avere le ultime modifiche).

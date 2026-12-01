@@ -26,3 +26,21 @@ test("normativa: articolo vigente con link URN Normattiva", async ({ page }) => 
   const pill = page.getByRole("link", { name: /^Fonte 1: art\. 1571 c\.c\./ });
   await expect(pill).toHaveAttribute("href", /urn:nir:stato:regio\.decreto:1942-03-16;262:2~art1571$/);
 });
+
+const hasArticles = (() => {
+  try {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
+    const db = new DatabaseSync(path.join(__dirname, ".data", "caselaw.db"), { readOnly: true });
+    return Number((db.prepare("select count(*) as n from law_articles").get() as { n: number }).n) > 0;
+  } catch { return false; }
+})();
+
+test("codici: domanda per argomento, senza riferimento, cita l'articolo vigente del codice civile", async ({ page }) => {
+  test.skip(!hasArticles, "articoli dei codici assenti: lanciare scripts/sync-caselaw.ts --sources codici");
+  await page.addInitScript(() => localStorage.setItem("macalegge:sources", JSON.stringify(["normativa"])));
+  await page.goto(`/p/${P}/chat`);
+  await page.getByLabel("Scrivi la tua domanda").fill("quali sono gli obblighi del locatore?");
+  await page.getByRole("button", { name: "Invia" }).click();
+  const pill = page.getByRole("link", { name: /^Fonte \d: art\. 1575 c\.c\./ });
+  await expect(pill).toHaveAttribute("href", /urn:nir:stato:regio\.decreto:1942-03-16;262:2~art1575$/);
+});
