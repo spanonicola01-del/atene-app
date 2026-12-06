@@ -15,6 +15,7 @@
     powershell -ExecutionPolicy Bypass -File server.ps1 -EnablePhone     # accesso dal telefono
     powershell -ExecutionPolicy Bypass -File server.ps1 -DisablePhone
     powershell -ExecutionPolicy Bypass -File server.ps1 -SetupTailscale  # accesso da fuori casa
+    powershell -ExecutionPolicy Bypass -File server.ps1 -SetupRemoteDesktop  # Chrome Remote Desktop
 #>
 param(
   [int]$Port = 8765,
@@ -27,7 +28,8 @@ param(
   [switch]$RemoveCalendar,
   [switch]$EnablePhone,
   [switch]$DisablePhone,
-  [switch]$SetupTailscale
+  [switch]$SetupTailscale,
+  [switch]$SetupRemoteDesktop
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +45,8 @@ if ($RemoveCalendar) { Remove-CalendarConfig; return }
 . (Join-Path $PSScriptRoot 'phone.ps1')
 . (Join-Path $PSScriptRoot 'tailscale.ps1')
 if ($SetupTailscale) { Set-TailscaleSetup $Port; return }
+. (Join-Path $PSScriptRoot 'remote.ps1')
+if ($SetupRemoteDesktop) { Set-RemoteDesktopSetup; return }
 if ($EnablePhone) { Enable-PhoneAccess $Port; return }
 if ($DisablePhone) { Disable-PhoneAccess $Port; return }
 $script:Phone = Get-PhoneConfig
@@ -187,6 +191,7 @@ function Handle-Request($ctx) {
     Send-Response $ctx 405 ([Text.Encoding]::UTF8.GetBytes('Metodo non consentito')) 'text/plain'; return
   }
 
+  if ($path -eq '/api/remote') { Send-Json $ctx (Get-RemoteDesktopInfo $local); return }
   if ($path -eq '/api/state') { Send-Json $ctx (Get-StateJson); return }
   if ($path -eq '/api/phone') {
     if (-not $local) { Send-Json $ctx '{"remote":true}'; return }

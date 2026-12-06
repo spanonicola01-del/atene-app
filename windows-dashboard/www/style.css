@@ -185,3 +185,9 @@ summary { cursor: pointer; color: var(--accent); }
   .card.wide, .card.full { grid-column: auto; }
   .filters label, .filters select { width: 100%; }
 }
+
+/* Controllo remoto */
+.btn-primary { display: inline-block; background: var(--accent); color: #fff; border-radius: 10px; padding: 10px 16px; text-decoration: none; font-weight: 600; text-align: center; }
+.btn-primary:hover { filter: brightness(1.08); }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.status-dot.ok { background: var(--good); } .status-dot.off { background: var(--critical); } .status-dot.none { background: var(--text-secondary); }
