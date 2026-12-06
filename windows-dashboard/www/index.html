@@ -30,6 +30,13 @@
       <div id="weather" class="weather"><span class="muted">Caricamento…</span></div>
     </section>
 
+    <section class="card mail-card" data-group="personal">
+      <div class="card-head"><h2>Posta <span id="mailBadge" class="badge" hidden></span></h2>
+        <a id="mailOpen" class="link-btn" target="_blank" rel="noopener noreferrer" hidden>Apri casella</a></div>
+      <div id="mailAccount" class="muted small"></div>
+      <ul id="mailList" class="mail"><li class="muted">Caricamento…</li></ul>
+    </section>
+
     <section class="card" data-group="personal">
       <div class="card-head"><h2>Cose da fare</h2><span id="todoCount" class="muted"></span></div>
       <form id="todoForm" class="row">
@@ -123,6 +130,7 @@
   <script src="js/common.js"></script>
   <script src="js/personal.js"></script>
   <script src="js/system.js"></script>
+  <script src="js/mail.js"></script>
   <script src="js/data.js"></script>
 </body>
 </html>

@@ -8,17 +8,25 @@
     powershell -ExecutionPolicy Bypass -File server.ps1              # avvia
     powershell -ExecutionPolicy Bypass -File server.ps1 -InstallStartup
     powershell -ExecutionPolicy Bypass -File server.ps1 -UninstallStartup
+    powershell -ExecutionPolicy Bypass -File server.ps1 -SetupMail   # configura la posta
+    powershell -ExecutionPolicy Bypass -File server.ps1 -RemoveMail
 #>
 param(
   [int]$Port = 8765,
   [switch]$InstallStartup,
   [switch]$UninstallStartup,
-  [switch]$NoBrowser
+  [switch]$NoBrowser,
+  [switch]$SetupMail,
+  [switch]$RemoveMail
 )
 
 $ErrorActionPreference = 'Stop'
 $Root = Join-Path $PSScriptRoot 'www'
 $StartupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Dashboard Windows.lnk'
+
+. (Join-Path $PSScriptRoot 'mail.ps1')
+if ($SetupMail) { Set-MailConfig; return }
+if ($RemoveMail) { Remove-MailConfig; return }
 
 # ---------- Avvio automatico con Windows ----------
 if ($InstallStartup) {
@@ -120,7 +128,16 @@ function Handle-Request($ctx) {
   if ($req.HttpMethod -ne 'GET') {
     Send-Response $ctx 405 ([Text.Encoding]::UTF8.GetBytes('Metodo non consentito')) 'text/plain'; return
   }
+  # Accetta solo richieste dirette a localhost (protezione DNS rebinding)
+  if ($req.Url.Host -ne 'localhost' -or -not $req.IsLocal) {
+    Send-Response $ctx 403 ([Text.Encoding]::UTF8.GetBytes('Vietato')) 'text/plain'; return
+  }
   $path = [Uri]::UnescapeDataString($req.Url.AbsolutePath)
+
+  if ($path -eq '/api/mail') {
+    $json = Get-MailData | ConvertTo-Json -Depth 5 -Compress
+    Send-Response $ctx 200 ([Text.Encoding]::UTF8.GetBytes($json)) $Mime['.json']; return
+  }
 
   if ($path -eq '/api/stats') {
     $json = Get-Stats | ConvertTo-Json -Depth 5 -Compress
