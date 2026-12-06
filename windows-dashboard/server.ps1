@@ -12,6 +12,8 @@
     powershell -ExecutionPolicy Bypass -File server.ps1 -RemoveMail
     powershell -ExecutionPolicy Bypass -File server.ps1 -SetupCalendar   # collega Google Calendar
     powershell -ExecutionPolicy Bypass -File server.ps1 -RemoveCalendar
+    powershell -ExecutionPolicy Bypass -File server.ps1 -EnablePhone     # accesso dal telefono
+    powershell -ExecutionPolicy Bypass -File server.ps1 -DisablePhone
 #>
 param(
   [int]$Port = 8765,
@@ -21,7 +23,9 @@ param(
   [switch]$SetupMail,
   [switch]$RemoveMail,
   [switch]$SetupCalendar,
-  [switch]$RemoveCalendar
+  [switch]$RemoveCalendar,
+  [switch]$EnablePhone,
+  [switch]$DisablePhone
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,6 +38,10 @@ if ($RemoveMail) { Remove-MailConfig; return }
 . (Join-Path $PSScriptRoot 'calendar.ps1')
 if ($SetupCalendar) { Set-CalendarConfig; return }
 if ($RemoveCalendar) { Remove-CalendarConfig; return }
+. (Join-Path $PSScriptRoot 'phone.ps1')
+if ($EnablePhone) { Enable-PhoneAccess $Port; return }
+if ($DisablePhone) { Disable-PhoneAccess $Port; return }
+$script:Phone = Get-PhoneConfig
 
 # ---------- Avvio automatico con Windows ----------
 if ($InstallStartup) {
@@ -130,16 +138,56 @@ function Send-Response($ctx, [int]$code, [byte[]]$bytes, [string]$type) {
   $res.OutputStream.Close()
 }
 
+function Send-Json($ctx, $obj) {
+  $json = if ($obj -is [string]) { $obj } else { $obj | ConvertTo-Json -Depth 5 -Compress }
+  Send-Response $ctx 200 ([Text.Encoding]::UTF8.GetBytes($json)) $Mime['.json']
+}
+
+$DeniedPage = [Text.Encoding]::UTF8.GetBytes(@'
+<!DOCTYPE html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Windows</title><body style="font-family:system-ui;padding:24px;max-width:420px;margin:auto">
+<h2>Accesso non autorizzato</h2><p>Sul PC apri la dashboard, premi il pulsante del telefono e inquadra il QR code con la fotocamera.</p></body></html>
+'@)
+
 function Handle-Request($ctx) {
   $req = $ctx.Request
+  $local = Test-FromThisPC $req
+  $path = [Uri]::UnescapeDataString($req.Url.AbsolutePath)
+
+  # Telefono: il codice nel QR (?k=...) viene scambiato con un cookie, poi si torna alla pagina pulita
+  if (-not $local -and $script:Phone -and $req.QueryString['k']) {
+    if (Test-SameSecret $req.QueryString['k'] $script:Phone.token) {
+      $ctx.Response.Headers.Add('Set-Cookie', "dash_token=$($script:Phone.token); Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")
+      $ctx.Response.Redirect('/'); $ctx.Response.Close(); return
+    }
+  }
+  # Solo il PC stesso (via localhost) o un telefono con il codice giusto; tutto il resto e' bloccato
+  if (-not $local -and -not (Test-PhoneToken $req $script:Phone)) {
+    Send-Response $ctx 401 $DeniedPage 'text/html; charset=utf-8'; return
+  }
+  # Le richieste di scrittura devono provenire dalla dashboard stessa
+  $origin = $req.Headers['Origin']
+  if ($req.HttpMethod -ne 'GET' -and $origin -and $origin -ne "http://$($req.Url.Authority)") {
+    Send-Response $ctx 403 ([Text.Encoding]::UTF8.GetBytes('Vietato')) 'text/plain'; return
+  }
+
+  if ($req.HttpMethod -eq 'PUT' -and $path -match '^/api/state/([a-z]+)$') {
+    $key = $Matches[1]
+    if ($req.ContentLength64 -gt 1MB) { Send-Response $ctx 413 ([Text.Encoding]::UTF8.GetBytes('Troppo grande')) 'text/plain'; return }
+    $body = (New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
+    try { Set-StateKey $key $body; Send-Json $ctx '{"ok":true}' }
+    catch { Send-Response $ctx 400 ([Text.Encoding]::UTF8.GetBytes("$_")) 'text/plain' }
+    return
+  }
   if ($req.HttpMethod -ne 'GET') {
     Send-Response $ctx 405 ([Text.Encoding]::UTF8.GetBytes('Metodo non consentito')) 'text/plain'; return
   }
-  # Accetta solo richieste dirette a localhost (protezione DNS rebinding)
-  if ($req.Url.Host -ne 'localhost' -or -not $req.IsLocal) {
-    Send-Response $ctx 403 ([Text.Encoding]::UTF8.GetBytes('Vietato')) 'text/plain'; return
+
+  if ($path -eq '/api/state') { Send-Json $ctx (Get-StateJson); return }
+  if ($path -eq '/api/phone') {
+    if (-not $local) { Send-Json $ctx '{"remote":true}'; return }
+    Send-Json $ctx (Get-PhoneInfo $script:Phone $Port); return
   }
-  $path = [Uri]::UnescapeDataString($req.Url.AbsolutePath)
 
   if ($path -eq '/api/calendar') {
     $json = Get-CalendarData | ConvertTo-Json -Depth 5 -Compress
@@ -168,6 +216,8 @@ function Handle-Request($ctx) {
 }
 
 $prefix = "http://localhost:$Port/"
+# Con l'accesso dal telefono attivo si ascolta anche sulla rete locale
+$listenOn = if ($script:Phone) { "http://+:$Port/" } else { $prefix }
 
 function Open-Window {
   $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
@@ -176,7 +226,7 @@ function Open-Window {
 }
 
 $listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add($prefix)
+$listener.Prefixes.Add($listenOn)
 try { $listener.Start() } catch {
   # Se la dashboard e' gia' in esecuzione (es. avvio automatico) apri solo la finestra
   try {
@@ -191,6 +241,7 @@ try { $listener.Start() } catch {
 }
 
 Write-Host "Dashboard attiva su $prefix  -  chiudi questa finestra o premi Ctrl+C per fermarla." -ForegroundColor Cyan
+if ($script:Phone) { Write-Host 'Accesso dal telefono attivo (stessa rete Wi-Fi).' -ForegroundColor Cyan }
 if (-not $NoBrowser) { Open-Window }
 
 try {

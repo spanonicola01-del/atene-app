@@ -165,3 +165,22 @@ summary { cursor: pointer; color: var(--accent); }
 .agenda .ev .loc { color: var(--text-secondary); font-size: 12px; }
 .agenda .ev.now .t { color: var(--accent); font-weight: 600; }
 .calendar .dots i { background: var(--c); }
+
+/* Telefono */
+.dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); color: var(--text-primary); padding: 18px; width: min(420px, 92vw); }
+.dialog::backdrop { background: rgba(0,0,0,.45); }
+.qr { display: flex; justify-content: center; margin: 12px 0; }
+.qr svg { width: 240px; height: 240px; background: #fff; border-radius: 10px; }
+.dialog ol { padding-left: 20px; line-height: 1.6; }
+.dialog code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+
+/* Schermi piccoli (telefono) */
+@media (max-width: 600px) {
+  .topbar { padding: 12px 14px 4px; gap: 10px; }
+  .clock { font-size: 30px; }
+  .greeting { order: 3; flex-basis: 100%; font-size: 15px; }
+  .tabs { overflow-x: auto; max-width: 100%; }
+  .grid { padding: 10px 12px 24px; gap: 12px; grid-template-columns: 1fr; }
+  .card.wide, .card.full { grid-column: auto; }
+  .filters label, .filters select { width: 100%; }
+}

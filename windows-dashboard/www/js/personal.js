@@ -53,14 +53,14 @@ setInterval(loadWeather, 30 * 60 * 1000);
 
 /* ---------- To-do ---------- */
 let todos = store.get('todos', []);
-function renderTodos() {
+function renderTodos(save = true) {
   const ul = $('#todoList');
   ul.innerHTML = todos.map((t, i) => `<li class="${t.done ? 'done' : ''}">
     <input type="checkbox" data-i="${i}" ${t.done ? 'checked' : ''} aria-label="Completata">
     <span>${esc(t.text)}</span><button data-del="${i}" aria-label="Elimina">✕</button></li>`).join('');
   const open = todos.filter((t) => !t.done).length;
   $('#todoCount').textContent = todos.length ? `${open} da fare` : '';
-  store.set('todos', todos);
+  if (save) store.set('todos', todos);
 }
 $('#todoForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -75,7 +75,7 @@ $('#todoList').addEventListener('click', (e) => {
   else if (e.target.dataset.i !== undefined) { todos[+e.target.dataset.i].done = e.target.checked; renderTodos(); }
 });
 $('#todoClear').addEventListener('click', () => { todos = todos.filter((t) => !t.done); renderTodos(); });
-renderTodos();
+renderTodos(false);
 
 /* ---------- Note ---------- */
 const notes = $('#notes');
@@ -98,7 +98,7 @@ let links = store.get('links', [
   { name: 'Claude', url: 'https://claude.ai' },
 ]);
 let editing = false;
-function renderLinks() {
+function renderLinks(save = true) {
   $('#links').innerHTML = links.map((l, i) => {
     const initial = esc((l.name || '?').charAt(0).toUpperCase());
     return `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">
@@ -107,9 +107,9 @@ function renderLinks() {
   }).join('');
   $('#linkForm').hidden = !editing;
   $('#linkEdit').textContent = editing ? 'Fine' : 'Modifica';
-  store.set('links', links);
+  if (save) store.set('links', links);
 }
-$('#linkEdit').addEventListener('click', () => { editing = !editing; renderLinks(); });
+$('#linkEdit').addEventListener('click', () => { editing = !editing; renderLinks(false); });
 $('#links').addEventListener('click', (e) => {
   if (e.target.dataset.del !== undefined) { e.preventDefault(); links.splice(+e.target.dataset.del, 1); renderLinks(); }
 });
@@ -124,7 +124,7 @@ $('#linkForm').addEventListener('submit', (e) => {
   $('#linkName').value = ''; $('#linkUrl').value = '';
   renderLinks();
 });
-renderLinks();
+renderLinks(false);
 
 /* ---------- Calendario ---------- */
 let calRef = new Date();
@@ -147,3 +147,11 @@ function renderCalendar() {
 $('#calPrev').addEventListener('click', () => { calRef = new Date(calRef.getFullYear(), calRef.getMonth() - 1, 1); renderCalendar(); });
 $('#calNext').addEventListener('click', () => { calRef = new Date(calRef.getFullYear(), calRef.getMonth() + 1, 1); renderCalendar(); });
 renderCalendar();
+
+/* ---------- Aggiornamento quando arrivano dati dal PC/telefono ---------- */
+window.addEventListener('state-synced', () => {
+  todos = store.get('todos', []); renderTodos(false);
+  if (document.activeElement !== notes) notes.value = store.get('notes', '');
+  links = store.get('links', links); renderLinks(false);
+  loadWeather();
+});

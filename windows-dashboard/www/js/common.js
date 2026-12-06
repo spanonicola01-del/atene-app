@@ -8,10 +8,52 @@ const store = {
     catch { return fallback; }
   },
   set(key, value) {
-    try { localStorage.setItem('dash.' + key, JSON.stringify(value)); return true; }
+    const json = JSON.stringify(value);
+    if (localStorage.getItem('dash.' + key) === json) return true; // nessuna modifica
+    try { localStorage.setItem('dash.' + key, json); }
     catch { return false; }
+    if (SYNC_KEYS.includes(key)) pushState(key, value);
+    return true;
   },
 };
+
+/* ---------- Dati condivisi con il PC (to-do, note, link, città) ----------
+   Salvati anche sul server, così PC e telefono vedono gli stessi dati. */
+const SYNC_KEYS = ['todos', 'notes', 'links', 'city'];
+const SERVED = location.protocol.startsWith('http');
+const pushTimers = {};
+function pushState(key, value) {
+  if (!SERVED) return;
+  clearTimeout(pushTimers[key]);
+  pushTimers[key] = setTimeout(() => {
+    delete pushTimers[key];
+    fetch('/api/state/' + key, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
+      .catch(() => {});
+  }, 500);
+}
+async function pullState() {
+  if (!SERVED) return;
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    if (!r.ok) return;
+    const remote = await r.json();
+    let changed = false;
+    for (const k of SYNC_KEYS) {
+      const local = localStorage.getItem('dash.' + k);
+      if (pushTimers[k]) continue; // modifica locale in corso: vince quella
+      if (k in remote) {
+        const v = JSON.stringify(remote[k]);
+        if (v !== local) { localStorage.setItem('dash.' + k, v); changed = true; }
+      } else if (local !== null) {
+        pushState(k, JSON.parse(local)); // primo avvio: porta sul PC i dati già presenti in questo browser
+      }
+    }
+    if (changed) window.dispatchEvent(new Event('state-synced'));
+  } catch { /* server non raggiungibile */ }
+}
+pullState();
+setInterval(pullState, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullState(); });
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

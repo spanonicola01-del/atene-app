@@ -18,6 +18,7 @@
       <button role="tab" data-tab="personal">Personale</button>
       <button role="tab" data-tab="system">Sistema</button>
       <button role="tab" data-tab="data">Dati</button>
+      <button id="phoneBtn" class="icon-btn" title="Apri sul telefono" aria-label="Apri sul telefono" hidden>📱</button>
       <button id="themeBtn" class="icon-btn" title="Cambia tema" aria-label="Cambia tema">🌓</button>
     </nav>
   </header>
@@ -133,6 +134,12 @@
     </section>
   </main>
 
+  <dialog id="phoneDlg" class="dialog">
+    <div class="card-head"><h2>Apri sul telefono</h2>
+      <button class="icon-btn" id="phoneClose" aria-label="Chiudi">✕</button></div>
+    <div id="phoneBody"></div>
+  </dialog>
+
   <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 
   <script src="js/common.js"></script>
@@ -141,6 +148,8 @@
   <script src="js/mail.js"></script>
   <script src="js/ics.js"></script>
   <script src="js/gcal.js"></script>
+  <script src="js/vendor/qrcode.js"></script>
+  <script src="js/phone.js"></script>
   <script src="js/data.js"></script>
 </body>
 </html>
