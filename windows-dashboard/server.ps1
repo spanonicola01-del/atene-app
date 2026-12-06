@@ -10,6 +10,8 @@
     powershell -ExecutionPolicy Bypass -File server.ps1 -UninstallStartup
     powershell -ExecutionPolicy Bypass -File server.ps1 -SetupMail   # configura la posta
     powershell -ExecutionPolicy Bypass -File server.ps1 -RemoveMail
+    powershell -ExecutionPolicy Bypass -File server.ps1 -SetupCalendar   # collega Google Calendar
+    powershell -ExecutionPolicy Bypass -File server.ps1 -RemoveCalendar
 #>
 param(
   [int]$Port = 8765,
@@ -17,7 +19,9 @@ param(
   [switch]$UninstallStartup,
   [switch]$NoBrowser,
   [switch]$SetupMail,
-  [switch]$RemoveMail
+  [switch]$RemoveMail,
+  [switch]$SetupCalendar,
+  [switch]$RemoveCalendar
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +31,9 @@ $StartupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Dashboard Win
 . (Join-Path $PSScriptRoot 'mail.ps1')
 if ($SetupMail) { Set-MailConfig; return }
 if ($RemoveMail) { Remove-MailConfig; return }
+. (Join-Path $PSScriptRoot 'calendar.ps1')
+if ($SetupCalendar) { Set-CalendarConfig; return }
+if ($RemoveCalendar) { Remove-CalendarConfig; return }
 
 # ---------- Avvio automatico con Windows ----------
 if ($InstallStartup) {
@@ -134,6 +141,10 @@ function Handle-Request($ctx) {
   }
   $path = [Uri]::UnescapeDataString($req.Url.AbsolutePath)
 
+  if ($path -eq '/api/calendar') {
+    $json = Get-CalendarData | ConvertTo-Json -Depth 5 -Compress
+    Send-Response $ctx 200 ([Text.Encoding]::UTF8.GetBytes($json)) $Mime['.json']; return
+  }
   if ($path -eq '/api/mail') {
     $json = Get-MailData | ConvertTo-Json -Depth 5 -Compress
     Send-Response $ctx 200 ([Text.Encoding]::UTF8.GetBytes($json)) $Mime['.json']; return

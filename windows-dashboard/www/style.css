@@ -91,7 +91,12 @@ textarea { width: 100%; min-height: 200px; resize: vertical; }
 /* Calendario */
 .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 13px; }
 .calendar .dow { color: var(--text-secondary); font-size: 11px; padding: 4px 0; }
-.calendar .d { padding: 6px 0; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.calendar .d { padding: 6px 0 8px; border-radius: 8px; font-variant-numeric: tabular-nums; border: none; background: none; position: relative; }
+.calendar .d:hover { outline: 1px solid var(--accent); }
+.calendar .d.sel { outline: 2px solid var(--accent); }
+.calendar .dots { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 2px; }
+.calendar .dots i { width: 4px; height: 4px; border-radius: 50%; }
+.calendar .today .dots i { outline: 1px solid #fff; }
 .calendar .other { color: var(--text-secondary); opacity: .5; }
 .calendar .today { background: var(--accent); color: #fff; font-weight: 600; }
 
@@ -146,3 +151,17 @@ summary { cursor: pointer; color: var(--accent); }
 .mail .when { color: var(--text-secondary); font-size: 12px; }
 .mail .unread .from { font-weight: 600; }
 .mail .unread .from::before { content: "● "; color: var(--accent); }
+
+/* Agenda */
+.cal1 { --c: var(--series-1); } .cal2 { --c: var(--series-2); } .cal3 { --c: #00b894; } .cal4 { --c: #f2a600; }
+.cal5 { --c: #ee7fac; } .cal6 { --c: #008a17; } .cal7 { --c: #6a4ce2; } .cal8 { --c: #ec4647; }
+.agenda { max-height: 320px; overflow: auto; }
+.agenda .day { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 10px 0 4px; }
+.agenda .day::first-letter { text-transform: uppercase; }
+.agenda .day:first-child { margin-top: 0; }
+.agenda .ev { display: grid; grid-template-columns: 4px 96px 1fr; gap: 8px; padding: 4px 0; align-items: stretch; }
+.agenda .ev .bar { width: 4px; min-height: 18px; border-radius: 2px; background: var(--c); }
+.agenda .ev .t { font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 12px; padding-top: 1px; }
+.agenda .ev .loc { color: var(--text-secondary); font-size: 12px; }
+.agenda .ev.now .t { color: var(--accent); font-weight: 600; }
+.calendar .dots i { background: var(--c); }

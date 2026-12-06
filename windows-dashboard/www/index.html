@@ -70,6 +70,14 @@
       <div id="calendar" class="calendar"></div>
     </section>
 
+    <section class="card" data-group="personal">
+      <div class="card-head"><h2 id="agendaTitle">Prossimi impegni</h2>
+        <span><button class="link-btn" id="agendaAll" hidden>Tutti</button>
+        <a class="link-btn" href="https://calendar.google.com" target="_blank" rel="noopener noreferrer">Apri Google Calendar</a></span></div>
+      <div id="agendaCals" class="legend"></div>
+      <div id="agenda" class="agenda"><span class="muted">Caricamento…</span></div>
+    </section>
+
     <!-- ===== SISTEMA ===== -->
     <section class="card wide" data-group="system">
       <div class="card-head"><h2>Sistema</h2><span id="sysInfo" class="muted"></span></div>
@@ -131,6 +139,8 @@
   <script src="js/personal.js"></script>
   <script src="js/system.js"></script>
   <script src="js/mail.js"></script>
+  <script src="js/ics.js"></script>
+  <script src="js/gcal.js"></script>
   <script src="js/data.js"></script>
 </body>
 </html>

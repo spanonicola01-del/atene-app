@@ -138,9 +138,11 @@ function renderCalendar() {
   for (let i = 0; i < 42; i++) {
     const d = new Date(y, m, 1 - first + i);
     const cls = d.getMonth() !== m ? 'other' : d.toDateString() === today.toDateString() ? 'today' : '';
-    html += `<div class="d ${cls}">${d.getDate()}</div>`;
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    html += `<button type="button" class="d ${cls}" data-day="${key}">${d.getDate()}</button>`;
   }
   $('#calendar').innerHTML = html;
+  window.onCalendarRendered?.(new Date(y, m, 1 - first), new Date(y, m, 1 - first + 42));
 }
 $('#calPrev').addEventListener('click', () => { calRef = new Date(calRef.getFullYear(), calRef.getMonth() - 1, 1); renderCalendar(); });
 $('#calNext').addEventListener('click', () => { calRef = new Date(calRef.getFullYear(), calRef.getMonth() + 1, 1); renderCalendar(); });
