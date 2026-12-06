@@ -191,3 +191,14 @@ summary { cursor: pointer; color: var(--accent); }
 .btn-primary:hover { filter: brightness(1.08); }
 .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 .status-dot.ok { background: var(--good); } .status-dot.off { background: var(--critical); } .status-dot.none { background: var(--text-secondary); }
+
+/* Webcam */
+#camVideo { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 4 / 3; display: block; }
+.cam-ctrl { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.cam-start { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.cam-banner { margin: 8px 24px 0; padding: 10px 14px; border-radius: 10px; background: var(--critical); color: #fff; font-weight: 600; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.cam-banner button { background: #fff; color: #191919; border: none; font-weight: 600; }
+.rec { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--critical); margin-right: 4px; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+@media (max-width: 600px) { .cam-banner { margin: 8px 12px 0; } }
+.cam-banner .rec { background: #fff; }

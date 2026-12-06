@@ -16,6 +16,8 @@
     powershell -ExecutionPolicy Bypass -File server.ps1 -DisablePhone
     powershell -ExecutionPolicy Bypass -File server.ps1 -SetupTailscale  # accesso da fuori casa
     powershell -ExecutionPolicy Bypass -File server.ps1 -SetupRemoteDesktop  # Chrome Remote Desktop
+    powershell -ExecutionPolicy Bypass -File server.ps1 -SetupWebcam     # webcam e microfono dal vivo
+    powershell -ExecutionPolicy Bypass -File server.ps1 -DisableWebcam
 #>
 param(
   [int]$Port = 8765,
@@ -29,7 +31,9 @@ param(
   [switch]$EnablePhone,
   [switch]$DisablePhone,
   [switch]$SetupTailscale,
-  [switch]$SetupRemoteDesktop
+  [switch]$SetupRemoteDesktop,
+  [switch]$SetupWebcam,
+  [switch]$DisableWebcam
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,6 +51,9 @@ if ($RemoveCalendar) { Remove-CalendarConfig; return }
 if ($SetupTailscale) { Set-TailscaleSetup $Port; return }
 . (Join-Path $PSScriptRoot 'remote.ps1')
 if ($SetupRemoteDesktop) { Set-RemoteDesktopSetup; return }
+. (Join-Path $PSScriptRoot 'webcam.ps1')
+if ($SetupWebcam) { Set-WebcamSetup; return }
+if ($DisableWebcam) { Remove-WebcamConfig; return }
 if ($EnablePhone) { Enable-PhoneAccess $Port; return }
 if ($DisablePhone) { Disable-PhoneAccess $Port; return }
 $script:Phone = Get-PhoneConfig
@@ -169,6 +176,13 @@ function Handle-Request($ctx) {
       $ctx.Response.Redirect('/'); $ctx.Response.Close(); return
     }
   }
+  # Stream webcam: autorizzato dalla chiave casuale della sessione in corso (nel percorso)
+  if ($path -match '^/webcam/([0-9a-f]{32})/([A-Za-z0-9.]+)$') {
+    $f = Get-WebcamFile $Matches[1] $Matches[2]
+    if (-not $f) { Send-Response $ctx 404 ([Text.Encoding]::UTF8.GetBytes('Non trovato')) 'text/plain'; return }
+    $type = if ($f.EndsWith('.m3u8')) { 'application/vnd.apple.mpegurl' } else { 'video/mp2t' }
+    Send-Response $ctx 200 ([IO.File]::ReadAllBytes($f)) $type; return
+  }
   # Solo il PC stesso (via localhost) o un telefono con il codice giusto; tutto il resto e' bloccato
   if (-not $local -and -not (Test-PhoneToken $req $script:Phone)) {
     Send-Response $ctx 401 $DeniedPage 'text/html; charset=utf-8'; return
@@ -187,10 +201,23 @@ function Handle-Request($ctx) {
     catch { Send-Response $ctx 400 ([Text.Encoding]::UTF8.GetBytes("$_")) 'text/plain' }
     return
   }
+  if ($req.HttpMethod -eq 'POST' -and $path -eq '/api/webcam/start' -and (Get-WebcamConfig)) {
+    $who = if ($local) { 'questo PC' } else { "telefono ($($req.RemoteEndPoint.Address))" }
+    Start-Webcam (Get-WebcamConfig) ([string]$req.QueryString['q']) $who
+    Send-Json $ctx (Get-WebcamStatus (Get-WebcamConfig)); return
+  }
+  if ($req.HttpMethod -eq 'POST' -and $path -eq '/api/webcam/stop') {
+    Stop-Webcam; Send-Json $ctx (Get-WebcamStatus (Get-WebcamConfig)); return
+  }
   if ($req.HttpMethod -ne 'GET') {
     Send-Response $ctx 405 ([Text.Encoding]::UTF8.GetBytes('Metodo non consentito')) 'text/plain'; return
   }
 
+  if ($path -eq '/api/webcam') {
+    $wc = Get-WebcamConfig
+    if (-not $wc -or ((Test-WebcamRunning) -and ((Get-Date) - $script:Cam.started).TotalSeconds -gt $script:CamMaxSec + 5)) { Stop-Webcam }
+    Send-Json $ctx (Get-WebcamStatus $wc); return
+  }
   if ($path -eq '/api/remote') { Send-Json $ctx (Get-RemoteDesktopInfo $local); return }
   if ($path -eq '/api/state') { Send-Json $ctx (Get-StateJson); return }
   if ($path -eq '/api/phone') {
@@ -264,6 +291,7 @@ try {
     }
   }
 } finally {
+  Stop-Webcam
   $listener.Stop()
   $listener.Close()
 }

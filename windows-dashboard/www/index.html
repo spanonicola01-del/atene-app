@@ -23,6 +23,8 @@
     </nav>
   </header>
 
+  <div id="camBanner" class="cam-banner" role="alert" hidden></div>
+
   <main class="grid">
     <!-- ===== PERSONALE ===== -->
     <section class="card" data-group="personal">
@@ -100,6 +102,19 @@
       </div>
     </section>
 
+    <section class="card" data-group="system" id="camCard">
+      <div class="card-head"><h2>Webcam</h2><span id="camStatus" class="muted small"></span></div>
+      <div id="camBody" class="muted">Caricamento…</div>
+      <div id="camPlayer" hidden>
+        <video id="camVideo" playsinline autoplay muted></video>
+        <div class="cam-ctrl">
+          <button type="button" id="camAudio">🔊 Attiva audio</button>
+          <button type="button" id="camStop">■ Ferma</button>
+          <span id="camLeft" class="muted small"></span>
+        </div>
+      </div>
+    </section>
+
     <section class="card" data-group="system">
       <div class="card-head"><h2>Controllo remoto</h2><span id="crdStatus" class="muted small"></span></div>
       <div id="crdBody" class="muted">Caricamento…</div>
@@ -156,6 +171,7 @@
   <script src="js/vendor/qrcode.js"></script>
   <script src="js/phone.js"></script>
   <script src="js/remote.js"></script>
+  <script src="js/webcam.js"></script>
   <script src="js/data.js"></script>
 </body>
 </html>
