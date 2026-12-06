@@ -13,6 +13,7 @@ $script:DataDir = Join-Path $env:APPDATA 'DashboardWindows'
 $script:PhoneCfgPath = Join-Path $script:DataDir 'phone.json'
 $script:StateKeys = @('todos', 'notes', 'links', 'city')
 $script:FwRule = 'Dashboard Windows (telefono)'
+$script:FwRuleTs = 'Dashboard Windows (Tailscale)'
 
 function Get-PhoneConfig {
   if (Test-Path $script:PhoneCfgPath) { Get-Content $script:PhoneCfgPath -Raw | ConvertFrom-Json } else { $null }
@@ -35,16 +36,23 @@ netsh http add urlacl url=http://+:$Port/ sddl="D:(A;;GX;;;$sid)" | Out-Null
 if (`$LASTEXITCODE -ne 0) { exit 2 }
 Get-NetFirewallRule -DisplayName '$($script:FwRule)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName '$($script:FwRule)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private | Out-Null
+# Fuori casa: solo dai dispositivi della propria rete Tailscale (indirizzi 100.64.0.0/10 e fd7a:115c:a1e0::/48)
+Get-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any -RemoteAddress 100.64.0.0/10,fd7a:115c:a1e0::/48 | Out-Null
 exit 0
 "@
   try { $rc = Invoke-Elevated $code } catch { Write-Host 'Permesso di amministratore negato: nulla e'' stato modificato.' -ForegroundColor Red; return }
   if ($rc -ne 0) { Write-Host "Configurazione non riuscita (codice $rc)." -ForegroundColor Red; return }
 
-  $bytes = New-Object byte[] 32
-  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-  $token = -join ($bytes | ForEach-Object { $_.ToString('x2') })
-  New-Item -ItemType Directory -Force $script:DataDir | Out-Null
-  [pscustomobject]@{ token = $token; port = $Port } | ConvertTo-Json | Set-Content $script:PhoneCfgPath -Encoding UTF8
+  # La chiave esistente viene mantenuta (i telefoni gia' collegati restano validi);
+  # una nuova chiave si crea solo dopo Telefono-Disattiva.
+  if (-not (Get-PhoneConfig)) {
+    $bytes = New-Object byte[] 32
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $token = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    New-Item -ItemType Directory -Force $script:DataDir | Out-Null
+    [pscustomobject]@{ token = $token; port = $Port } | ConvertTo-Json | Set-Content $script:PhoneCfgPath -Encoding UTF8
+  }
   Write-Host 'Accesso dal telefono ATTIVATO.' -ForegroundColor Green
 
   $pub = Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' }
@@ -59,6 +67,7 @@ function Disable-PhoneAccess([int]$Port) {
   $code = @"
 netsh http delete urlacl url=http://+:$Port/ | Out-Null
 Get-NetFirewallRule -DisplayName '$($script:FwRule)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+Get-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 exit 0
 "@
   try { [void](Invoke-Elevated $code) } catch { Write-Host 'Permesso di amministratore negato.' -ForegroundColor Red; return }
@@ -71,7 +80,7 @@ function Get-LanAddresses {
   @(Get-NetIPConfiguration -ErrorAction SilentlyContinue |
     Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
     ForEach-Object { $_.IPv4Address.IPAddress } |
-    Where-Object { $_ -and $_ -notlike '169.254.*' })
+    Where-Object { $_ -and $_ -notlike '169.254.*' -and -not (Test-TailscaleIP $_) })
 }
 
 function Test-SameSecret([string]$a, [string]$b) {
@@ -96,6 +105,7 @@ function Get-PhoneInfo($cfg, [int]$Port) {
     enabled = $true
     urls = @(Get-LanAddresses | ForEach-Object { "http://${_}:$Port/?k=$($cfg.token)" })
     publicNetworks = $pub
+    tailscale = Get-TailscaleInfo $cfg $Port
   }
 }
 

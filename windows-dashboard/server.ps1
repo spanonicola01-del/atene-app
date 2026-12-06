@@ -14,6 +14,7 @@
     powershell -ExecutionPolicy Bypass -File server.ps1 -RemoveCalendar
     powershell -ExecutionPolicy Bypass -File server.ps1 -EnablePhone     # accesso dal telefono
     powershell -ExecutionPolicy Bypass -File server.ps1 -DisablePhone
+    powershell -ExecutionPolicy Bypass -File server.ps1 -SetupTailscale  # accesso da fuori casa
 #>
 param(
   [int]$Port = 8765,
@@ -25,7 +26,8 @@ param(
   [switch]$SetupCalendar,
   [switch]$RemoveCalendar,
   [switch]$EnablePhone,
-  [switch]$DisablePhone
+  [switch]$DisablePhone,
+  [switch]$SetupTailscale
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,6 +41,8 @@ if ($RemoveMail) { Remove-MailConfig; return }
 if ($SetupCalendar) { Set-CalendarConfig; return }
 if ($RemoveCalendar) { Remove-CalendarConfig; return }
 . (Join-Path $PSScriptRoot 'phone.ps1')
+. (Join-Path $PSScriptRoot 'tailscale.ps1')
+if ($SetupTailscale) { Set-TailscaleSetup $Port; return }
 if ($EnablePhone) { Enable-PhoneAccess $Port; return }
 if ($DisablePhone) { Disable-PhoneAccess $Port; return }
 $script:Phone = Get-PhoneConfig
