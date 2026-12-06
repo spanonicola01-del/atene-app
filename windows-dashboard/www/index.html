@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Windows</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div id="clock" class="clock">--:--</div>
+      <div id="date" class="muted"></div>
+    </div>
+    <div id="greeting" class="greeting"></div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="all" aria-selected="true">Tutto</button>
+      <button role="tab" data-tab="personal">Personale</button>
+      <button role="tab" data-tab="system">Sistema</button>
+      <button role="tab" data-tab="data">Dati</button>
+      <button id="themeBtn" class="icon-btn" title="Cambia tema" aria-label="Cambia tema">🌓</button>
+    </nav>
+  </header>
+
+  <main class="grid">
+    <!-- ===== PERSONALE ===== -->
+    <section class="card" data-group="personal">
+      <div class="card-head"><h2>Meteo</h2>
+        <button class="link-btn" id="cityBtn">Cambia città</button></div>
+      <div id="weather" class="weather"><span class="muted">Caricamento…</span></div>
+    </section>
+
+    <section class="card" data-group="personal">
+      <div class="card-head"><h2>Cose da fare</h2><span id="todoCount" class="muted"></span></div>
+      <form id="todoForm" class="row">
+        <input id="todoInput" maxlength="200" placeholder="Aggiungi un'attività…" autocomplete="off">
+        <button type="submit">+</button>
+      </form>
+      <ul id="todoList" class="todo"></ul>
+      <button class="link-btn" id="todoClear">Rimuovi completate</button>
+    </section>
+
+    <section class="card" data-group="personal">
+      <div class="card-head"><h2>Note</h2><span id="noteSaved" class="muted"></span></div>
+      <textarea id="notes" placeholder="Scrivi qui… (salvataggio automatico)"></textarea>
+    </section>
+
+    <section class="card" data-group="personal">
+      <div class="card-head"><h2>Link rapidi</h2>
+        <button class="link-btn" id="linkEdit">Modifica</button></div>
+      <div id="links" class="links"></div>
+      <form id="linkForm" class="link-form" hidden>
+        <input id="linkName" maxlength="40" placeholder="Nome">
+        <input id="linkUrl" maxlength="500" placeholder="https://…">
+        <button type="submit">Aggiungi</button>
+      </form>
+    </section>
+
+    <section class="card" data-group="personal">
+      <div class="card-head"><h2 id="calTitle">Calendario</h2>
+        <span><button class="icon-btn" id="calPrev" aria-label="Mese precedente">‹</button>
+        <button class="icon-btn" id="calNext" aria-label="Mese successivo">›</button></span></div>
+      <div id="calendar" class="calendar"></div>
+    </section>
+
+    <!-- ===== SISTEMA ===== -->
+    <section class="card wide" data-group="system">
+      <div class="card-head"><h2>Sistema</h2><span id="sysInfo" class="muted"></span></div>
+      <div id="sysOffline" class="notice" hidden>
+        Statistiche non disponibili: avvia la dashboard con <b>Avvia-Dashboard.bat</b>
+        (il server locale legge CPU, RAM, dischi e rete).
+      </div>
+      <div id="sysBody" class="sys">
+        <div class="metric"><div class="label">CPU</div><div id="cpuVal" class="hero">–</div>
+          <div class="spark" id="cpuSpark"></div></div>
+        <div class="metric"><div class="label">Memoria RAM</div><div id="memVal" class="hero">–</div>
+          <div id="memSub" class="muted small"></div><div class="spark" id="memSpark"></div></div>
+        <div class="metric"><div class="label">Rete</div>
+          <div class="legend"><span><span class="key s1"></span> Download <b id="netDown">–</b></span>
+            <span><span class="key s2"></span> Upload <b id="netUp">–</b></span></div>
+          <div class="spark" id="netSpark"></div></div>
+        <div class="metric"><div class="label">Acceso da</div><div id="uptime" class="hero small-hero">–</div>
+          <div id="battery" class="muted small"></div></div>
+      </div>
+    </section>
+
+    <section class="card" data-group="system">
+      <div class="card-head"><h2>Dischi</h2></div>
+      <div id="disks"></div>
+    </section>
+
+    <section class="card" data-group="system">
+      <div class="card-head"><h2>Processi più attivi</h2></div>
+      <table class="table"><thead><tr><th>Processo</th><th class="num">CPU</th><th class="num">RAM</th></tr></thead>
+        <tbody id="procs"></tbody></table>
+    </section>
+
+    <!-- ===== DATI ===== -->
+    <section class="card full" data-group="data">
+      <div class="card-head"><h2>Dati</h2><span id="dataName" class="muted"></span></div>
+      <div id="drop" class="drop">
+        Trascina qui un file <b>CSV</b> o <b>Excel</b>, oppure
+        <label class="link-btn">sfoglia<input id="fileInput" type="file" accept=".csv,.txt,.xlsx,.xls" hidden></label>
+      </div>
+      <div id="dataBody" hidden>
+        <div class="filters">
+          <label>Categoria <select id="labelCol"></select></label>
+          <label>Valore <select id="valueCol"></select></label>
+          <label>Calcolo <select id="aggFn">
+            <option value="sum">Somma</option><option value="avg">Media</option><option value="count">Conteggio</option>
+          </select></label>
+          <button class="link-btn" id="dataClear">Rimuovi dati</button>
+        </div>
+        <div id="kpis" class="kpis"></div>
+        <div id="chart" class="chart"></div>
+        <details><summary>Tabella dati</summary><div class="table-wrap"><table class="table" id="dataTable"></table></div></details>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/personal.js"></script>
+  <script src="js/system.js"></script>
+  <script src="js/data.js"></script>
+</body>
+</html>
