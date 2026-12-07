@@ -19,6 +19,7 @@ dist/
 .claude-flow/protector-mod/status.json
 .claude-flow/protector-mod/baseline.json
 .claude-flow/policy/state.json
+.claude-flow/policy/ledger-anchors.json
 .claude-flow/security/
 .claude-flow/memory-package.json
 .claude-flow/console/
