@@ -264,10 +264,16 @@ function Open-Window {
 function New-Listener([string]$on) {
   $l = New-Object System.Net.HttpListener
   $l.Prefixes.Add($on)
-  $l.Start()
+  # Un tentativo fallito va chiuso, altrimenti blocca il tentativo successivo
+  try { $l.Start() } catch { try { $l.Close() } catch { }; throw }
   return $l
 }
 
+# Se esiste il permesso di rete per la porta, Windows concede solo "+" (non "localhost")
+$aclText = (netsh http show urlacl url=http://+:$Port/ 2>$null) -join "`n"
+if ($aclText -match [regex]::Escape("+:$Port/")) { $listenOn = "http://+:$Port/" }
+
+Write-Host 'Dashboard Windows - versione 2026.12.07-c' -ForegroundColor DarkGray
 $listener = $null
 $startErr = $null
 try { $listener = New-Listener $listenOn } catch { $startErr = $_.Exception.Message }
@@ -277,10 +283,13 @@ if (-not $listener) {
   # negato e serve "+"; senza permesso e' il contrario. Si prova quindi l'altro modo.
   $other = if ($listenOn -eq $prefix) { "http://+:$Port/" } else { $prefix }
   try { $listener = New-Listener $other; $startErr = $null } catch { }
-  if ($listener -and -not $script:Phone) {
-    Write-Host "Nota: e' registrato un permesso di rete ma manca la chiave del telefono: esegui Telefono-Attiva per completare." -ForegroundColor Yellow
+}
+if ($listener) {
+  $onNet = $listener.Prefixes -contains "http://+:$Port/"
+  if ($onNet -and -not $script:Phone) {
+    Write-Host "Nota: il permesso di rete e' registrato ma manca la chiave del telefono: esegui Telefono-Attiva per completare." -ForegroundColor Yellow
   }
-  if ($listener -and $script:Phone -and $other -eq $prefix) {
+  if (-not $onNet -and $script:Phone) {
     Write-Host "Accesso dal telefono NON disponibile: Windows non permette l'ascolto in rete. Esegui Telefono-Attiva." -ForegroundColor Yellow
     $script:PhoneOff = $true
   }
