@@ -27,7 +27,10 @@ function Find-Ffmpeg {
 
 # Elenco dispositivi DirectShow: @{ video = @(...); audio = @(...) }
 function Get-CaptureDevices([string]$ffmpeg) {
-  $out = & $ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | ForEach-Object { "$_" }
+  # ffmpeg scrive l'elenco su stderr: con 'Stop' PowerShell 5.1 lo tratterebbe come errore
+  $oldPref = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $out = & $ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | ForEach-Object { "$_" } }
+  finally { $ErrorActionPreference = $oldPref }
   $dev = @{ video = @(); audio = @() }
   $section = $null
   foreach ($l in $out) {

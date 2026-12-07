@@ -273,7 +273,7 @@ function New-Listener([string]$on) {
 $aclText = (netsh http show urlacl url=http://+:$Port/ 2>$null) -join "`n"
 if ($aclText -match [regex]::Escape("+:$Port/")) { $listenOn = "http://+:$Port/" }
 
-Write-Host 'Dashboard Windows - versione 2026.12.07-c' -ForegroundColor DarkGray
+Write-Host 'Dashboard Windows - versione 2026.12.07-d' -ForegroundColor DarkGray
 $listener = $null
 $startErr = $null
 try { $listener = New-Listener $listenOn } catch { $startErr = $_.Exception.Message }
