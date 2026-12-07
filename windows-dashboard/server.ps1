@@ -261,23 +261,41 @@ function Open-Window {
   if ($edge) { Start-Process $edge "--app=$prefix" } else { Start-Process $prefix }
 }
 
-$listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add($listenOn)
-try { $listener.Start() } catch {
+function New-Listener([string]$on) {
+  $l = New-Object System.Net.HttpListener
+  $l.Prefixes.Add($on)
+  $l.Start()
+  return $l
+}
+
+$listener = $null
+$startErr = $null
+try { $listener = New-Listener $listenOn } catch { $startErr = $_.Exception.Message }
+
+if (-not $listener -and $listenOn -ne $prefix) {
+  # Ascolto in rete non permesso (permesso di Windows mancante): parte comunque solo sul PC
+  Write-Host "Accesso dal telefono NON disponibile: Windows non permette l'ascolto in rete." -ForegroundColor Yellow
+  Write-Host "Motivo: $startErr" -ForegroundColor Yellow
+  Write-Host 'Per sistemare: chiudi questa finestra, esegui Telefono-Attiva e accetta il permesso di amministratore.' -ForegroundColor Yellow
+  try { $listener = New-Listener $prefix; $script:PhoneOff = $true } catch { $startErr = $_.Exception.Message }
+}
+
+if (-not $listener) {
   # Se la dashboard e' gia' in esecuzione (es. avvio automatico) apri solo la finestra
   try {
     Invoke-WebRequest "$($prefix)api/stats" -UseBasicParsing -TimeoutSec 5 | Out-Null
     if (-not $NoBrowser) { Open-Window }
     exit 0
   } catch {
-    Write-Host "Impossibile avviare il server su $prefix (porta occupata?). Dettagli: $_" -ForegroundColor Red
+    Write-Host "Impossibile avviare il server sulla porta $Port." -ForegroundColor Red
+    Write-Host "Motivo: $startErr" -ForegroundColor Red
     Read-Host 'Premi Invio per chiudere'
     exit 1
   }
 }
 
 Write-Host "Dashboard attiva su $prefix  -  chiudi questa finestra o premi Ctrl+C per fermarla." -ForegroundColor Cyan
-if ($script:Phone) { Write-Host 'Accesso dal telefono attivo (stessa rete Wi-Fi).' -ForegroundColor Cyan }
+if ($script:Phone -and -not $script:PhoneOff) { Write-Host 'Accesso dal telefono attivo (Wi-Fi di casa e Tailscale).' -ForegroundColor Cyan }
 if (-not $NoBrowser) { Open-Window }
 
 try {

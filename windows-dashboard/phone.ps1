@@ -43,6 +43,13 @@ exit 0
 "@
   try { $rc = Invoke-Elevated $code } catch { Write-Host 'Permesso di amministratore negato: nulla e'' stato modificato.' -ForegroundColor Red; return }
   if ($rc -ne 0) { Write-Host "Configurazione non riuscita (codice $rc)." -ForegroundColor Red; return }
+  # Verifica che il permesso di ascolto sia stato davvero registrato
+  $acl = (netsh http show urlacl url=http://+:$Port/) -join "`n"
+  if ($acl -notmatch [regex]::Escape("+:$Port/")) {
+    Write-Host 'Il permesso di ascolto in rete non risulta registrato. Dettagli:' -ForegroundColor Red
+    Write-Host $acl
+    return
+  }
 
   # La chiave esistente viene mantenuta (i telefoni gia' collegati restano validi);
   # una nuova chiave si crea solo dopo Telefono-Disattiva.
