@@ -53,6 +53,43 @@ function Select-FromList([string]$title, [string[]]$items) {
   return $items[$n - 1]
 }
 
+# Luminosita' media (0-255) dei fotogrammi letti con certe opzioni; -1 se la lettura fallisce
+function Measure-CamBrightness([string]$ffmpeg, [string]$video, [string[]]$opts) {
+  $ffa = @('-hide_banner', '-f', 'dshow', '-rtbufsize', '100M') + $opts +
+    @('-i', "video=$video", '-t', '4', '-vf', 'signalstats,metadata=print:key=lavfi.signalstats.YAVG', '-f', 'null', '-')
+  $oldPref = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $out = & $ffmpeg @ffa 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $oldPref }
+  $vals = @($out | ForEach-Object { if ($_ -match 'YAVG=([\d.]+)') { [double]$Matches[1] } })
+  if ($vals.Count -eq 0) { return -1 }
+  # i primi fotogrammi sono spesso scuri mentre la webcam si regola: conta solo la seconda meta'
+  $tail = $vals[[int]($vals.Count / 2)..($vals.Count - 1)]
+  return [math]::Round(($tail | Measure-Object -Average).Average, 1)
+}
+
+# Molte webcam danno immagine nera con il formato predefinito: prova i formati piu' comuni
+function Find-CamFormat([string]$ffmpeg, [string]$video) {
+  Write-Host 'Cerco il formato video giusto per la webcam (chiudi l''app Fotocamera e le videochiamate)...' -ForegroundColor Cyan
+  $cands = @(
+    @{ name = 'predefinito'; opts = @() },
+    @{ name = 'MJPEG 1280x720'; opts = @('-vcodec', 'mjpeg', '-video_size', '1280x720') },
+    @{ name = 'MJPEG 640x480'; opts = @('-vcodec', 'mjpeg', '-video_size', '640x480') },
+    @{ name = 'YUY2 640x480'; opts = @('-pixel_format', 'yuyv422', '-video_size', '640x480') },
+    @{ name = '1280x720'; opts = @('-video_size', '1280x720') }
+  )
+  $best = $null; $bestVal = -1
+  foreach ($c in $cands) {
+    $v = Measure-CamBrightness $ffmpeg $video $c.opts
+    $txt = if ($v -lt 0) { 'non supportato' } elseif ($v -lt 20) { "immagine nera ($v)" } else { "OK ($v)" }
+    Write-Host ("  - {0,-16} {1}" -f $c.name, $txt)
+    if ($v -gt $bestVal) { $best = $c; $bestVal = $v }
+    if ($v -ge 20) { break }
+  }
+  if ($bestVal -lt 20) {
+    Write-Host 'Attenzione: tutti i formati danno immagine nera. Controlla che nessun''altra app usi la webcam e riprova.' -ForegroundColor Yellow
+  } else { Write-Host "Formato scelto: $($best.name)" -ForegroundColor Green }
+  return ($best.opts -join ' ')
+}
+
 function Set-WebcamSetup {
   Write-Host "`n=== Webcam e microfono dal vivo ===" -ForegroundColor Cyan
   Write-Host 'Potrai vedere e ascoltare dal telefono cio'' che riprende il PC.'
@@ -79,8 +116,10 @@ function Set-WebcamSetup {
   $audio = Select-FromList 'Microfono' $dev.audio
   if (-not $audio) { Write-Host 'Nessun microfono trovato: il video funzionera'' senza audio.' -ForegroundColor Yellow }
 
+  $inopts = Find-CamFormat $ff $video
+
   New-Item -ItemType Directory -Force (Split-Path $script:CamCfgPath) | Out-Null
-  [pscustomobject]@{ ffmpeg = $ff; video = $video; audio = $audio } | ConvertTo-Json | Set-Content $script:CamCfgPath -Encoding UTF8
+  [pscustomobject]@{ ffmpeg = $ff; video = $video; audio = $audio; inopts = $inopts } | ConvertTo-Json | Set-Content $script:CamCfgPath -Encoding UTF8
   Write-Host 'Webcam attivata. Riavvia la dashboard: trovi il riquadro "Webcam" nella scheda Sistema.' -ForegroundColor Green
 }
 
@@ -134,7 +173,7 @@ function Start-Webcam($cfg, [string]$quality, [string]$by) {
   $audioArgs = if ($cfg.audio) { '-c:a aac -b:a 64k -ac 1 -ar 44100' } else { '-an' }
   $seg = Join-Path $script:CamDir 'seg%05d.ts'
   $pl = Join-Path $script:CamDir 'live.m3u8'
-  $ffArgs = "-hide_banner -loglevel error -f dshow -rtbufsize 100M -i $inArg -t $($script:CamMaxSec) " +
+  $ffArgs = "-hide_banner -loglevel error -f dshow -rtbufsize 100M $($cfg.inopts) -i $inArg -t $($script:CamMaxSec) " +
     "-vf `"scale=-2:$h,fps=15`" -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 15 -b:v $vb -maxrate $vb -bufsize 2M " +
     "$audioArgs -f hls -hls_time 1 -hls_list_size 6 -hls_flags delete_segments+omit_endlist+temp_file " +
     "-hls_segment_filename `"$seg`" `"$pl`""
