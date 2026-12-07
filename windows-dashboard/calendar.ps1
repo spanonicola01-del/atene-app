@@ -62,6 +62,11 @@ function Set-CalendarConfig {
       if ($url -match '^webcal://(\S+)$') { $url = 'https://' + $Matches[1] }
       else { Write-Host 'Indirizzo non valido: deve iniziare con https://' -ForegroundColor Red; continue }
     }
+    if ($url -match '/public/basic\.ics') {
+      Write-Host 'Questo e'' l''indirizzo PUBBLICO. Serve l''"Indirizzo segreto in formato iCal" (contiene "private-"),' -ForegroundColor Yellow
+      Write-Host 'l''ultima voce della sezione "Integra calendario".' -ForegroundColor Yellow
+      continue
+    }
     Write-Host 'Verifico...'
     try {
       $ics = Get-IcsText $url
