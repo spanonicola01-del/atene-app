@@ -272,12 +272,18 @@ $listener = $null
 $startErr = $null
 try { $listener = New-Listener $listenOn } catch { $startErr = $_.Exception.Message }
 
-if (-not $listener -and $listenOn -ne $prefix) {
-  # Ascolto in rete non permesso (permesso di Windows mancante): parte comunque solo sul PC
-  Write-Host "Accesso dal telefono NON disponibile: Windows non permette l'ascolto in rete." -ForegroundColor Yellow
-  Write-Host "Motivo: $startErr" -ForegroundColor Yellow
-  Write-Host 'Per sistemare: chiudi questa finestra, esegui Telefono-Attiva e accetta il permesso di amministratore.' -ForegroundColor Yellow
-  try { $listener = New-Listener $prefix; $script:PhoneOff = $true } catch { $startErr = $_.Exception.Message }
+if (-not $listener) {
+  # Windows concede la porta in un solo modo: se esiste il permesso di rete, "localhost" viene
+  # negato e serve "+"; senza permesso e' il contrario. Si prova quindi l'altro modo.
+  $other = if ($listenOn -eq $prefix) { "http://+:$Port/" } else { $prefix }
+  try { $listener = New-Listener $other; $startErr = $null } catch { }
+  if ($listener -and -not $script:Phone) {
+    Write-Host "Nota: e' registrato un permesso di rete ma manca la chiave del telefono: esegui Telefono-Attiva per completare." -ForegroundColor Yellow
+  }
+  if ($listener -and $script:Phone -and $other -eq $prefix) {
+    Write-Host "Accesso dal telefono NON disponibile: Windows non permette l'ascolto in rete. Esegui Telefono-Attiva." -ForegroundColor Yellow
+    $script:PhoneOff = $true
+  }
 }
 
 if (-not $listener) {

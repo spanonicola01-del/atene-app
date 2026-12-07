@@ -29,20 +29,34 @@ function Enable-PhoneAccess([int]$Port) {
   Write-Host "`n=== Accesso dal telefono ===" -ForegroundColor Cyan
   Write-Host 'Windows chiedera'' il permesso di amministratore (una sola volta).'
   $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  $log = Join-Path $env:TEMP 'DashboardWindows-attivazione.log'
+  Remove-Item $log -ErrorAction SilentlyContinue
+  # Ogni passaggio viene annotato nel log, cosi' si vede quale eventualmente non riesce
   $code = @"
-`$ErrorActionPreference = 'Stop'
+`$log = '$log'
+function Step(`$name, [scriptblock]`$sb) {
+  try { & `$sb; Add-Content `$log "OK      `$name" }
+  catch { Add-Content `$log "ERRORE  `$name : `$(`$_.Exception.Message)" }
+}
 netsh http delete urlacl url=http://+:$Port/ | Out-Null
-netsh http add urlacl url=http://+:$Port/ sddl="D:(A;;GX;;;$sid)" | Out-Null
-if (`$LASTEXITCODE -ne 0) { exit 2 }
-Get-NetFirewallRule -DisplayName '$($script:FwRule)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -DisplayName '$($script:FwRule)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private | Out-Null
-# Fuori casa: solo dai dispositivi della propria rete Tailscale (indirizzi 100.64.0.0/10 e fd7a:115c:a1e0::/48)
-Get-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any -RemoteAddress 100.64.0.0/10,fd7a:115c:a1e0::/48 | Out-Null
+`$out = netsh http add urlacl url=http://+:$Port/ "sddl=D:(A;;GX;;;$sid)"
+if (`$LASTEXITCODE -eq 0) { Add-Content `$log 'OK      permesso di ascolto in rete' } else { Add-Content `$log "ERRORE  permesso di ascolto in rete : `$(`$out -join ' ')" }
+Step 'regola firewall Wi-Fi di casa' {
+  Get-NetFirewallRule -DisplayName '$($script:FwRule)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+  New-NetFirewallRule -DisplayName '$($script:FwRule)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private -ErrorAction Stop | Out-Null
+}
+Step 'regola firewall Tailscale' {
+  Get-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+  New-NetFirewallRule -DisplayName '$($script:FwRuleTs)' -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Any -RemoteAddress @('100.64.0.0/10', 'fd7a:115c:a1e0::/48') -ErrorAction Stop | Out-Null
+}
 exit 0
 "@
-  try { $rc = Invoke-Elevated $code } catch { Write-Host 'Permesso di amministratore negato: nulla e'' stato modificato.' -ForegroundColor Red; return }
-  if ($rc -ne 0) { Write-Host "Configurazione non riuscita (codice $rc)." -ForegroundColor Red; return }
+  try { [void](Invoke-Elevated $code) } catch { Write-Host 'Permesso di amministratore negato: nulla e'' stato modificato.' -ForegroundColor Red; return }
+  if (Test-Path $log) {
+    Get-Content $log | ForEach-Object { Write-Host "  $_" -ForegroundColor $(if ($_ -like 'OK*') { 'Green' } else { 'Red' }) }
+  } else {
+    Write-Host '  (nessun resoconto dalla parte amministratore)' -ForegroundColor Yellow
+  }
   # Verifica che il permesso di ascolto sia stato davvero registrato
   $acl = (netsh http show urlacl url=http://+:$Port/) -join "`n"
   if ($acl -notmatch [regex]::Escape("+:$Port/")) {
